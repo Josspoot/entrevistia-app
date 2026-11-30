@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show lerpDouble;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,13 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   final _service = VacancyService();
   final _searchController = TextEditingController();
+  final _scroll = ScrollController();
   Timer? _debounce;
+
+  // Qué tan minimizado está el encabezado: 0 = grande, 1 = compacto.
+  // Se calcula con el scroll de la lista (ver _onScroll).
+  final _collapse = ValueNotifier<double>(0);
+  static const _collapseRange = 120.0; // píxeles de scroll para minimizarlo
 
   List<Category> _categories = [];
   List<Vacancy> _vacancies = [];
@@ -44,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     _loadCategories();
     _loadVacancies();
   }
@@ -51,6 +59,8 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _enter.dispose();
+    _scroll.dispose();
+    _collapse.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -90,6 +100,17 @@ class _HomeScreenState extends State<HomeScreen>
   void _onSearchChanged(String _) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), _loadVacancies);
+  }
+
+  /// Al bajar en la lista, el encabezado se encoge poco a poco.
+  /// Si la lista es corta no se encoge: al ganar espacio dejaría de
+  /// haber scroll y el encabezado brincaría entre grande y chico.
+  void _onScroll() {
+    final position = _scroll.position;
+    final canCollapse = position.maxScrollExtent > _collapseRange * 2;
+    _collapse.value = canCollapse
+        ? (position.pixels / _collapseRange).clamp(0.0, 1.0)
+        : 0;
   }
 
   void _selectCategory(int? id) {
@@ -168,11 +189,16 @@ class _HomeScreenState extends State<HomeScreen>
                 const SizedBox(height: kToolbarHeight),
                 FadeTransition(
                   opacity: header,
-                  child: _Header(
-                    email: user?.email ?? '',
-                    count: _loading || _error != null
-                        ? null
-                        : _vacancies.length,
+                  // Solo el encabezado se redibuja mientras haces scroll
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _collapse,
+                    builder: (_, t, _) => _Header(
+                      email: user?.email ?? '',
+                      count: _loading || _error != null
+                          ? null
+                          : _vacancies.length,
+                      collapse: t,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -288,6 +314,7 @@ class _HomeScreenState extends State<HomeScreen>
     return RefreshIndicator(
       onRefresh: _loadVacancies,
       child: ListView.separated(
+        controller: _scroll,
         // Espacio abajo para que el botón + no tape la última tarjeta
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         itemCount: _vacancies.length,
@@ -302,52 +329,82 @@ class _HomeScreenState extends State<HomeScreen>
 }
 
 /// Saludo con el blob (tócalo: reacciona y cambia de color).
+/// Con [collapse] de 0 a 1 se minimiza: el correo se oculta y el
+/// título, la disponibilidad y el blob se hacen más chicos, pero
+/// siempre siguen a la vista.
 class _Header extends StatelessWidget {
   final String email;
   final int? count; // null mientras carga
+  final double collapse;
 
-  const _Header({required this.email, required this.count});
+  const _Header({
+    required this.email,
+    required this.count,
+    required this.collapse,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final t = Curves.easeOut.transform(collapse);
+    // lerpDouble(a, b, t): valor entre a (grande) y b (compacto)
+    double size(double big, double small) => lerpDouble(big, small, t)!;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      padding: EdgeInsets.fromLTRB(20, size(4, 0), 20, size(20, 6)),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  email,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.onNight,
-                    fontSize: 13,
+                // El correo se desvanece y se cierra su espacio
+                ClipRect(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    heightFactor: 1 - t,
+                    child: Opacity(
+                      opacity: 1 - t,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          email,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.onNight,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Vacantes',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 34,
+                    fontSize: size(34, 20),
                     fontWeight: FontWeight.w800,
                     height: 1.05,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: size(4, 0)),
                 Text(
                   count == null
                       ? 'Encuentra tu próxima entrevista'
                       : '$count disponibles para practicar',
-                  style: const TextStyle(color: AppColors.onNight),
+                  style: TextStyle(
+                    color: AppColors.onNight,
+                    fontSize: size(14, 12),
+                  ),
                 ),
               ],
             ),
           ),
-          const Halo(size: 120, child: BlobCharacter(size: 84)),
+          Halo(
+            size: size(120, 40),
+            child: BlobCharacter(size: size(84, 30)),
+          ),
         ],
       ),
     );
