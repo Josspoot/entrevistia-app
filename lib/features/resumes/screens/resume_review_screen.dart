@@ -7,6 +7,7 @@ import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
 import '../../vacancies/models/vacancy.dart';
 import '../../vacancies/services/vacancy_service.dart';
+import '../../interview/screens/interview_screen.dart';
 import '../models/resume.dart';
 import '../services/resume_service.dart';
 
@@ -124,9 +125,30 @@ class _ResumeReviewScreenState extends State<ResumeReviewScreen> {
                         : 'Analizar de nuevo',
                   ),
                 ),
+                const SizedBox(height: 8),
+                // Entrevista por voz con este CV y la vacante elegida
+                OutlinedButton.icon(
+                  onPressed: _analyzing ? null : _openInterview,
+                  icon: const Icon(Icons.record_voice_over),
+                  label: const Text('Practicar entrevista por voz'),
+                ),
                 if (_review != null && !_analyzing) ..._buildResults(_review!),
               ],
             ),
+    );
+  }
+
+  void _openInterview() {
+    // La vacante elegida en el selector (o ninguna: entrevista general)
+    final vacancy =
+        _vacancies.where((v) => v.id == _vacancyId).firstOrNull ??
+        (widget.vacancy?.id == _vacancyId ? widget.vacancy : null);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            InterviewScreen(resume: widget.resume, vacancy: vacancy),
+      ),
     );
   }
 

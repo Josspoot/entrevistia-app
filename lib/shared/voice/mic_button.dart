@@ -12,11 +12,17 @@ import '../../core/app_settings.dart';
 class MicButton extends StatefulWidget {
   final void Function(String text, bool isFinal) onText;
   final Color color;
+  final double size;
+
+  /// Se llama justo antes de escuchar (p. ej. para callar al entrevistador).
+  final VoidCallback? onStart;
 
   const MicButton({
     super.key,
     required this.onText,
     this.color = AppColors.textSecondary,
+    this.size = 24,
+    this.onStart,
   });
 
   @override
@@ -62,6 +68,7 @@ class _MicButtonState extends State<MicButton>
       return;
     }
 
+    widget.onStart?.call();
     setState(() => _listening = true);
     _pulse.repeat(reverse: true);
     await _speech.listen(
@@ -100,6 +107,7 @@ class _MicButtonState extends State<MicButton>
     return IconButton(
       tooltip: _listening ? 'Detener' : 'Hablar',
       onPressed: _toggle,
+      iconSize: widget.size,
       icon: AnimatedBuilder(
         animation: _pulse,
         builder: (context, child) =>
