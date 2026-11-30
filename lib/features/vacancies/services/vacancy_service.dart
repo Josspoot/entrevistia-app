@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/api_config.dart';
+import '../../../core/auth_headers.dart';
 import '../models/vacancy.dart';
 
 /// Consume los endpoints GET de la API de vacantes.
 class VacancyService {
-  static const _timeout = Duration(seconds: 10);
+  // En el plan gratis de Render el servidor se duerme y tarda hasta un
+  // minuto en despertar: se espera ese tiempo antes de marcar error.
+  static const _timeout = Duration(seconds: 60);
 
   /// GET /vacancies con filtros opcionales.
   /// [search] busca texto en el puesto; [categoryId] filtra por área.
@@ -29,14 +32,18 @@ class VacancyService {
     return data.map((item) => Category.fromJson(item)).toList();
   }
 
-  static const _jsonHeaders = {'Content-Type': 'application/json'};
+  /// JSON + token de Firebase (las escrituras requieren sesión).
+  Future<Map<String, String>> _jsonHeaders() async => {
+    'Content-Type': 'application/json',
+    ...await authHeaders(),
+  };
 
   /// POST /vacancies → 201 con la vacante creada.
   Future<Vacancy> createVacancy(Vacancy vacancy) async {
     final response = await http
         .post(
           Uri.parse('$apiBaseUrl/vacancies'),
-          headers: _jsonHeaders,
+          headers: await _jsonHeaders(),
           body: jsonEncode(vacancy.toJson()),
         )
         .timeout(_timeout);
@@ -49,7 +56,7 @@ class VacancyService {
     final response = await http
         .put(
           Uri.parse('$apiBaseUrl/vacancies/${vacancy.id}'),
-          headers: _jsonHeaders,
+          headers: await _jsonHeaders(),
           body: jsonEncode(vacancy.toJson()),
         )
         .timeout(_timeout);
@@ -60,7 +67,10 @@ class VacancyService {
   /// DELETE /vacancies/{id} → 204 sin cuerpo.
   Future<void> deleteVacancy(int id) async {
     final response = await http
-        .delete(Uri.parse('$apiBaseUrl/vacancies/$id'))
+        .delete(
+          Uri.parse('$apiBaseUrl/vacancies/$id'),
+          headers: await authHeaders(),
+        )
         .timeout(_timeout);
     _check(response, 204);
   }
@@ -70,6 +80,7 @@ class VacancyService {
     if (response.statusCode == expected) return;
     throw Exception(switch (response.statusCode) {
       400 => 'Datos inválidos. Revisa los campos.',
+      401 => 'Tu sesión expiró. Vuelve a iniciar sesión.',
       404 => 'La vacante ya no existe.',
       _ => 'Error ${response.statusCode} del servidor.',
     });
