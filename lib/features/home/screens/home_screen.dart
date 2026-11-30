@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../auth/services/google_auth.dart';
 import '../../../core/app_colors.dart';
 import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
@@ -137,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _signOut() async {
-    await FirebaseAuth.instance.signOut();
+    await GoogleAuth.signOut(); // Firebase + Google
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
   }

@@ -22,10 +22,34 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.384985899944-4a70di636r7ff26k4gc6hofi5ptdfbr9</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>GIDClientID</key>
+	<string>384985899944-4a70di636r7ff26k4gc6hofi5ptdfbr9.apps.googleusercontent.com</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>EntrevistIA se conecta a su servidor en tu red local para mostrar las vacantes.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>EntrevistIA usa el micrófono para buscar vacantes y hablar con el asistente por voz.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>EntrevistIA convierte tu voz en texto para buscar vacantes y preguntarle al asistente.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -47,17 +71,6 @@
 			</array>
 		</dict>
 	</dict>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>EntrevistIA usa el micrófono para buscar vacantes y hablar con el asistente por voz.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>EntrevistIA convierte tu voz en texto para buscar vacantes y preguntarle al asistente.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>EntrevistIA se conecta a su servidor en tu red local para mostrar las vacantes.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

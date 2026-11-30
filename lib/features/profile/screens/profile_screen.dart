@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../auth/services/google_auth.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/app_settings.dart';
 import '../../../shared/brand/brand.dart';
@@ -86,7 +87,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _signOut() async {
-    await FirebaseAuth.instance.signOut();
+    await GoogleAuth.signOut(); // Firebase + Google
     if (!mounted) return;
     Navigator.of(
       context,

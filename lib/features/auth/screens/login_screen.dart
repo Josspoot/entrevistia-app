@@ -7,6 +7,7 @@ import '../../../core/app_settings.dart';
 import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
 import '../../shell/main_shell.dart';
+import '../services/google_auth.dart';
 
 /// Login seguro según OWASP:
 /// - Solo se valida que los campos no estén vacíos.
@@ -128,26 +129,7 @@ class _LoginScreenState extends State<LoginScreen>
         password: password,
       );
 
-      // ── Éxito ──────────────────────────────────────
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _characterKey.currentState?.setThinking(false);
-
-      // "Sí" con la cabeza, luego la animación de salida
-      await _characterKey.currentState?.nodYes();
-      await _exit.forward();
-
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        // Transición de desvanecido hacia el catálogo
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 450),
-          pageBuilder: (_, _, _) => const MainShell(),
-          transitionsBuilder: (_, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
-      );
+      await _enterApp();
     } on FirebaseAuthException {
       // ── Fallo: mensaje global único ────────────────
       if (!mounted) return;
@@ -160,6 +142,56 @@ class _LoginScreenState extends State<LoginScreen>
       // "No" con la cabeza
       _characterKey.currentState?.shakeNo();
     }
+  }
+
+  // ── Login con Google ───────────────────────────────────
+  Future<void> _onGoogle() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    _characterKey.currentState?.setThinking(true);
+    try {
+      final user = await GoogleAuth.signIn();
+      if (user == null) {
+        // Cerró la ventana de Google: solo se regresa al login
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        _characterKey.currentState?.setThinking(false);
+        return;
+      }
+      await _enterApp();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'No se pudo iniciar sesión con Google.';
+      });
+      _characterKey.currentState?.setThinking(false);
+      _characterKey.currentState?.shakeNo();
+    }
+  }
+
+  /// Éxito (correo o Google): el blob dice "sí", sale la tarjeta
+  /// y se entra a la app con un desvanecido.
+  Future<void> _enterApp() async {
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    _characterKey.currentState?.setThinking(false);
+
+    await _characterKey.currentState?.nodYes();
+    await _exit.forward();
+
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 450),
+        pageBuilder: (_, _, _) => const MainShell(),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
   }
 
   // ── Build ──────────────────────────────────────────────
@@ -393,7 +425,41 @@ class _LoginScreenState extends State<LoginScreen>
                 : const Text('Iniciar sesión'),
           ),
 
-          const SizedBox(height: 12),
+          // ── Separador y botón de Google ────────────
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Text('o', style: TextStyle(color: AppColors.textHint)),
+                ),
+                Expanded(child: Divider()),
+              ],
+            ),
+          ),
+          OutlinedButton(
+            onPressed: _isLoading ? null : _onGoogle,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              side: const BorderSide(color: AppColors.border),
+              foregroundColor: AppColors.textPrimary,
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _GoogleG(),
+                SizedBox(width: 10),
+                Text(
+                  'Continuar con Google',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 4),
 
           // ── Ir a registro (Navigator.push) ────────
           Wrap(
@@ -508,6 +574,35 @@ class _ErrorBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "G" de Google con sus cuatro colores (sin descargar imágenes).
+class _GoogleG extends StatelessWidget {
+  const _GoogleG();
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      shaderCallback: (bounds) => const SweepGradient(
+        colors: [
+          Color(0xFFEA4335), // rojo
+          Color(0xFFFBBC05), // amarillo
+          Color(0xFF34A853), // verde
+          Color(0xFF4285F4), // azul
+          Color(0xFFEA4335),
+        ],
+        stops: [0.0, 0.3, 0.55, 0.8, 1.0],
+      ).createShader(bounds),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+        ),
       ),
     );
   }
