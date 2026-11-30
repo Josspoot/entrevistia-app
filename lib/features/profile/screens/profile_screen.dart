@@ -7,11 +7,11 @@ import '../../../core/app_colors.dart';
 import '../../../core/app_settings.dart';
 import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
+import '../../resumes/services/resume_service.dart';
 
-/// Configuración con el gafete de perfil, armado con
-/// FirebaseAuth.instance.currentUser: avatar, correo, UID,
-/// fecha de creación y cerrar sesión.
-/// Debajo, las preferencias se guardan en el teléfono (AppSettings).
+/// Configuración: gafete con los datos de Firebase (currentUser) y
+/// grupos de opciones. Las preferencias se guardan en el teléfono
+/// (AppSettings); cuenta y CVs se cambian en Firebase y en la API.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -20,42 +20,57 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const _appVersion = '0.1.0';
+  static const _appVersion = '0.2.0';
   static const _languages = {
     'es_MX': 'Español (México)',
     'en_US': 'English (US)',
   };
+  static final _rates = {0.4: 'Lenta', 0.5: 'Normal', 0.6: 'Rápida'};
+  static const _questionOptions = {
+    3: '3 preguntas (rápida)',
+    5: '5 preguntas (normal)',
+    8: '8 preguntas (completa)',
+  };
 
   User? get _user => FirebaseAuth.instance.currentUser;
 
-  void _newBlob() {
-    setState(() => BlobLook.session = BlobLook.random());
-    // Si el blob está fijo, se guarda el nuevo como el de siempre
-    if (!AppSettings.randomBlob) AppSettings.saveBlob(BlobLook.session);
-  }
+  // ── Cuenta ─────────────────────────────────────────────
 
-  Future<void> _chooseLanguage() async {
-    final chosen = await showModalBottomSheet<String>(
+  /// Cambia el nombre que se muestra en el gafete (displayName de Firebase).
+  Future<void> _editName() async {
+    final controller = TextEditingController(text: _user?.displayName ?? '');
+    final name = await showDialog<String>(
       context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: RadioGroup<String>(
-          groupValue: AppSettings.speechLocale,
-          onChanged: (value) => Navigator.pop(context, value),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final entry in _languages.entries)
-                RadioListTile<String>(
-                  value: entry.key,
-                  title: Text(entry.value),
-                ),
-            ],
-          ),
+      builder: (context) => AlertDialog(
+        title: const Text('Tu nombre'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Cómo quieres aparecer'),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
       ),
     );
-    if (chosen != null) setState(() => AppSettings.speechLocale = chosen);
+    if (name == null || name.isEmpty) return;
+    try {
+      await _user?.updateDisplayName(name);
+      await _user?.reload();
+      if (mounted) setState(() {});
+      _snack('Nombre actualizado.');
+    } on FirebaseAuthException {
+      _snack('No se pudo guardar el nombre.');
+    }
   }
 
   /// Manda el correo de Firebase para crear una contraseña nueva.
@@ -68,6 +83,135 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on FirebaseAuthException {
       _snack('No se pudo enviar el correo. Intenta más tarde.');
     }
+  }
+
+  /// Borra los CVs del usuario en la API y luego su cuenta de Firebase.
+  Future<void> _deleteAccount() async {
+    final ok = await _confirm(
+      'Eliminar cuenta',
+      'Se borrarán tu cuenta, tus CVs y sus revisiones. No se puede deshacer.',
+      'Eliminar',
+    );
+    if (!ok) return;
+    try {
+      await _deleteAllResumes();
+      await _user?.delete();
+      await GoogleAuth.signOut();
+      if (!mounted) return;
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).pushNamedAndRemoveUntil('/login', (_) => false);
+    } on FirebaseAuthException catch (e) {
+      // Firebase pide un inicio de sesión reciente para borrar la cuenta
+      _snack(
+        e.code == 'requires-recent-login'
+            ? 'Por seguridad, cierra sesión, vuelve a entrar y repite.'
+            : 'No se pudo eliminar la cuenta.',
+      );
+    } catch (_) {
+      _snack('No se pudo eliminar la cuenta. Revisa tu conexión.');
+    }
+  }
+
+  // ── Datos ──────────────────────────────────────────────
+
+  Future<void> _deleteAllResumes() async {
+    final service = ResumeService();
+    for (final resume in await service.getResumes()) {
+      await service.delete(resume.id);
+    }
+  }
+
+  Future<void> _confirmDeleteResumes() async {
+    final ok = await _confirm(
+      'Borrar mis CVs',
+      'Se borrarán todos tus CVs y sus revisiones del servidor.',
+      'Borrar',
+    );
+    if (!ok) return;
+    try {
+      await _deleteAllResumes();
+      _snack('Tus CVs se borraron.');
+    } catch (_) {
+      _snack('No se pudieron borrar. Revisa tu conexión.');
+    }
+  }
+
+  Future<void> _resetSettings() async {
+    final ok = await _confirm(
+      'Restablecer configuración',
+      'Las opciones de esta pantalla regresan a como venían.',
+      'Restablecer',
+    );
+    if (!ok) return;
+    await AppSettings.reset();
+    if (mounted) setState(() {});
+    _snack('Configuración restablecida.');
+  }
+
+  // ── Personaje y preferencias ───────────────────────────
+
+  void _newBlob() {
+    setState(() => BlobLook.session = BlobLook.random());
+    // Si el blob está fijo, se guarda el nuevo como el de siempre
+    if (!AppSettings.randomBlob) AppSettings.saveBlob(BlobLook.session);
+  }
+
+  /// Hoja inferior para elegir una opción de [options].
+  Future<T?> _choose<T>(String title, Map<T, String> options, T current) {
+    return showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: RadioGroup<T>(
+          groupValue: current,
+          onChanged: (value) => Navigator.pop(context, value),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              for (final entry in options.entries)
+                RadioListTile<T>(value: entry.key, title: Text(entry.value)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Ayudantes ──────────────────────────────────────────
+
+  Future<bool> _confirm(String title, String body, String action) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   void _showInfo(String title, String body) {
@@ -109,7 +253,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Configuración')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        // Abajo: espacio para la barra flotante
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           // La key cambia con el blob para que el gafete lo redibuje
           KeyedSubtree(
@@ -117,7 +262,100 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: _Badge(user: _user),
           ),
           _Group(
-            title: 'Personaje',
+            title: 'Cuenta',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Nombre'),
+                subtitle: Text(
+                  _user?.displayName?.isNotEmpty == true
+                      ? _user!.displayName!
+                      : 'Sin nombre',
+                ),
+                trailing: const Icon(Icons.edit_outlined, size: 20),
+                onTap: _editName,
+              ),
+              if (hasPassword)
+                ListTile(
+                  leading: const Icon(Icons.lock_reset),
+                  title: const Text('Cambiar contraseña'),
+                  subtitle: const Text('Te mandamos un enlace a tu correo'),
+                  onTap: _changePassword,
+                ),
+              ListTile(
+                leading: const Icon(Icons.login),
+                title: const Text('Inicio de sesión'),
+                subtitle: Text(
+                  _user?.providerData.any(
+                            (p) => p.providerId == 'google.com',
+                          ) ??
+                          false
+                      ? 'Con Google'
+                      : 'Con correo y contraseña',
+                ),
+              ),
+            ],
+          ),
+          _Group(
+            title: 'Entrevista y voz',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.quiz_outlined),
+                title: const Text('Preguntas por entrevista'),
+                subtitle: Text(
+                  _questionOptions[AppSettings.interviewQuestions] ?? '',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final n = await _choose(
+                    'Preguntas por entrevista',
+                    _questionOptions,
+                    AppSettings.interviewQuestions,
+                  );
+                  if (n != null) {
+                    setState(() => AppSettings.interviewQuestions = n);
+                  }
+                },
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.volume_up_outlined),
+                title: const Text('Leer preguntas en voz alta'),
+                subtitle: const Text('El entrevistador te habla'),
+                value: AppSettings.readAloud,
+                onChanged: (v) => setState(() => AppSettings.readAloud = v),
+              ),
+              ListTile(
+                leading: const Icon(Icons.speed),
+                title: const Text('Velocidad de la voz'),
+                subtitle: Text(_rates[AppSettings.voiceRate] ?? 'Normal'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final r = await _choose(
+                    'Velocidad de la voz',
+                    _rates,
+                    AppSettings.voiceRate,
+                  );
+                  if (r != null) setState(() => AppSettings.voiceRate = r);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.mic_none),
+                title: const Text('Idioma del dictado por voz'),
+                subtitle: Text(_languages[AppSettings.speechLocale] ?? ''),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final l = await _choose(
+                    'Idioma del dictado',
+                    _languages,
+                    AppSettings.speechLocale,
+                  );
+                  if (l != null) setState(() => AppSettings.speechLocale = l);
+                },
+              ),
+            ],
+          ),
+          _Group(
+            title: 'Personaje y apariencia',
             children: [
               ListTile(
                 leading: const Icon(Icons.casino_outlined),
@@ -136,11 +374,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 value: AppSettings.randomBlob,
                 onChanged: (v) => setState(() => AppSettings.randomBlob = v),
               ),
-            ],
-          ),
-          _Group(
-            title: 'Experiencia',
-            children: [
               SwitchListTile(
                 secondary: const Icon(Icons.play_circle_outline),
                 title: const Text('Animación de bienvenida'),
@@ -148,25 +381,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 value: AppSettings.showIntro,
                 onChanged: (v) => setState(() => AppSettings.showIntro = v),
               ),
-              ListTile(
-                leading: const Icon(Icons.mic_none),
-                title: const Text('Idioma del dictado por voz'),
-                subtitle: Text(_languages[AppSettings.speechLocale] ?? ''),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _chooseLanguage,
-              ),
             ],
           ),
           _Group(
-            title: 'Seguridad',
+            title: 'Datos y privacidad',
             children: [
-              if (hasPassword)
-                ListTile(
-                  leading: const Icon(Icons.lock_reset),
-                  title: const Text('Cambiar contraseña'),
-                  subtitle: const Text('Te mandamos un enlace a tu correo'),
-                  onTap: _changePassword,
-                ),
               ListTile(
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: const Text('Privacidad de tus datos'),
@@ -174,17 +393,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => _showInfo(
                   'Privacidad de tus datos',
                   'De tu CV solo guardamos el texto, ligado a tu cuenta: nadie más '
-                      'puede verlo y lo puedes borrar cuando quieras desde "Mi CV".\n\n'
+                      'puede verlo y lo puedes borrar cuando quieras.\n\n'
+                      'Las conversaciones con el asistente y las entrevistas no se '
+                      'guardan: se borran al cerrar la pantalla.\n\n'
                       'El análisis lo hace Gemini (Google). En su plan gratuito, Google '
                       'puede usar lo que se envía para mejorar sus productos, así que '
                       'durante las pruebas usa un CV ficticio.',
                 ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: const Text('Borrar todos mis CVs'),
+                subtitle: const Text('También sus revisiones'),
+                onTap: _confirmDeleteResumes,
+              ),
+              ListTile(
+                leading: const Icon(Icons.restart_alt),
+                title: const Text('Restablecer configuración'),
+                onTap: _resetSettings,
               ),
             ],
           ),
           _Group(
             title: 'Acerca de',
             children: [
+              ListTile(
+                leading: const Icon(Icons.help_outline),
+                title: const Text('Cómo funciona'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showInfo(
+                  'Cómo funciona',
+                  '1. Busca vacantes por puesto, área o con tu voz.\n'
+                      '2. Sube tu CV en PDF y la IA lo califica contra una vacante.\n'
+                      '3. Practica una entrevista por voz basada en tu CV.\n'
+                      '4. Pregúntale al asistente por vacantes del catálogo.',
+                ),
+              ),
               const ListTile(
                 leading: Icon(Icons.info_outline),
                 title: Text('Versión'),
@@ -217,6 +461,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _deleteAccount,
+            style: TextButton.styleFrom(foregroundColor: AppColors.textHint),
+            child: const Text('Eliminar mi cuenta'),
           ),
         ],
       ),
@@ -283,95 +533,100 @@ class _Badge extends StatelessWidget {
         : email.split('@').first;
     final photo = user?.photoURL;
 
+    // El fondo va en Positioned.fill: así el alto lo decide el contenido
+    // (NightBackground solo, dentro de una lista, pedía alto infinito)
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
-      child: NightBackground(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Wordmark(fontSize: 16),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondary,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'CANDIDATO',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                        color: AppColors.textPrimary,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: NightBackground()),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Wordmark(fontSize: 16),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondary,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'CANDIDATO',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  // Foto de la cuenta (Google) o, si no hay, el blob
-                  photo != null
-                      ? CircleAvatar(
-                          radius: 40,
-                          backgroundImage: NetworkImage(photo),
-                        )
-                      : const Halo(size: 100, child: BlobCharacter(size: 70)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    // Foto de la cuenta (Google) o, si no hay, el blob
+                    photo != null
+                        ? CircleAvatar(
+                            radius: 40,
+                            backgroundImage: NetworkImage(photo),
+                          )
+                        : const Halo(size: 100, child: BlobCharacter(size: 70)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.onNight),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: AppColors.onNight),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(color: Colors.white24, height: 1),
-              const SizedBox(height: 12),
-              _Field(
-                label: 'UID',
-                value: user?.uid ?? '—',
-                copyable: user != null,
-              ),
-              _Field(
-                label: 'Miembro desde',
-                value: _date(user?.metadata.creationTime),
-              ),
-              _Field(
-                label: 'Último acceso',
-                value: _date(user?.metadata.lastSignInTime),
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(color: Colors.white24, height: 1),
+                const SizedBox(height: 12),
+                _Field(
+                  label: 'UID',
+                  value: user?.uid ?? '—',
+                  copyable: user != null,
+                ),
+                _Field(
+                  label: 'Miembro desde',
+                  value: _date(user?.metadata.creationTime),
+                ),
+                _Field(
+                  label: 'Último acceso',
+                  value: _date(user?.metadata.lastSignInTime),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

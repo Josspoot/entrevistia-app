@@ -24,6 +24,7 @@ class InterviewService {
   Future<InterviewTurn> next({
     required int resumeId,
     int? vacancyId,
+    required int questions,
     required List<ChatMessage> conversation,
   }) async {
     final headers = {
@@ -39,6 +40,7 @@ class InterviewService {
             body: jsonEncode({
               'resumeId': resumeId,
               'vacancyId': vacancyId,
+              'questions': questions,
               'messages': [
                 for (final m in conversation.where((m) => !m.isError))
                   m.toJson(),

@@ -16,6 +16,9 @@ class AppSettings {
   static const _kBlobSeed = 'blobSeed';
   static const _kBlobHead = 'blobHead';
   static const _kBlobEye = 'blobEye';
+  static const _kReadAloud = 'readAloud';
+  static const _kVoiceRate = 'voiceRate';
+  static const _kQuestions = 'interviewQuestions';
 
   static Future<void> load() async {
     try {
@@ -57,4 +60,20 @@ class AppSettings {
     _prefs?.setInt(_kBlobHead, look.head.toARGB32());
     _prefs?.setInt(_kBlobEye, look.eye.toARGB32());
   }
+
+  /// El entrevistador lee sus preguntas en voz alta.
+  static bool get readAloud => _prefs?.getBool(_kReadAloud) ?? true;
+  static set readAloud(bool value) => _prefs?.setBool(_kReadAloud, value);
+
+  /// Velocidad de la voz del entrevistador (0.4 lenta, 0.5 normal, 0.6 rápida).
+  static double get voiceRate => _prefs?.getDouble(_kVoiceRate) ?? 0.5;
+  static set voiceRate(double value) => _prefs?.setDouble(_kVoiceRate, value);
+
+  /// Preguntas por entrevista: 3, 5 u 8 (el backend acepta de 3 a 8).
+  static int get interviewQuestions => _prefs?.getInt(_kQuestions) ?? 5;
+  static set interviewQuestions(int value) =>
+      _prefs?.setInt(_kQuestions, value);
+
+  /// Regresa todas las preferencias a sus valores por defecto.
+  static Future<void> reset() async => _prefs?.clear();
 }

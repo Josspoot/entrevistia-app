@@ -25,7 +25,8 @@ class InterviewScreen extends StatefulWidget {
 }
 
 class _InterviewScreenState extends State<InterviewScreen> {
-  static const _questions = 5; // igual que InterviewService del backend
+  // Se elige en Configuración (el backend acepta de 3 a 8)
+  final _questions = AppSettings.interviewQuestions;
 
   final _service = InterviewService();
   final _tts = FlutterTts(); // texto a voz del propio teléfono
@@ -35,7 +36,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
   final List<ChatMessage> _messages = [];
   bool _waiting = false;
   bool _finished = false;
-  bool _speakerOn = true;
+  bool _speakerOn = AppSettings.readAloud;
 
   /// Preguntas hechas hasta ahora (cada turno de la IA es una pregunta).
   int get _asked => _messages.where((m) => !m.isUser && !m.isError).length;
@@ -50,7 +51,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
   Future<void> _setUpVoice() async {
     final english = AppSettings.speechLocale.startsWith('en');
     await _tts.setLanguage(english ? 'en-US' : 'es-MX');
-    await _tts.setSpeechRate(0.5);
+    await _tts.setSpeechRate(AppSettings.voiceRate);
     // En iOS: que suene por la bocina aunque el micrófono se haya usado
     await _tts.setSharedInstance(true);
     await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
@@ -85,6 +86,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
       final turn = await _service.next(
         resumeId: widget.resume.id,
         vacancyId: widget.vacancy?.id,
+        questions: _questions,
         conversation: _messages,
       );
       if (!mounted) return;
