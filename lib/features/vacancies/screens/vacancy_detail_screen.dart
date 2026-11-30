@@ -5,6 +5,7 @@ import '../models/vacancy.dart';
 import '../services/vacancy_service.dart';
 import '../widgets/vacancy_card.dart';
 import 'vacancy_form_screen.dart';
+import '../../resumes/screens/resumes_screen.dart';
 
 /// Detalle de una vacante con opciones para editarla o eliminarla.
 /// Regresa `true` al catálogo si hubo cambios, para que recargue la lista.
@@ -117,6 +118,17 @@ class _VacancyDetailScreenState extends State<VacancyDetailScreen> {
               title: 'Requisitos',
               body: _vacancy.requirements,
               text: text,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ResumesScreen(vacancy: _vacancy),
+                ),
+              ),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Revisar mi CV para esta vacante'),
             ),
           ],
         ),
