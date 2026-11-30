@@ -6,7 +6,10 @@ import '../../core/app_colors.dart';
 class Wordmark extends StatelessWidget {
   final double fontSize;
 
-  const Wordmark({super.key, this.fontSize = 30});
+  /// true sobre fondos claros: texto oscuro e "IA" en azul.
+  final bool onLight;
+
+  const Wordmark({super.key, this.fontSize = 30, this.onLight = false});
 
   @override
   Widget build(BuildContext context) {
@@ -16,14 +19,14 @@ class Wordmark extends StatelessWidget {
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
-          color: Colors.white,
+          color: onLight ? AppColors.textPrimary : Colors.white,
         ),
-        children: const [
-          TextSpan(text: 'Entrevist'),
+        children: [
+          const TextSpan(text: 'Entrevist'),
           TextSpan(
             text: 'IA',
             style: TextStyle(
-              color: AppColors.secondary,
+              color: onLight ? AppColors.primary : AppColors.secondary,
               fontStyle: FontStyle.italic,
             ),
           ),

@@ -29,13 +29,7 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   final _service = VacancyService();
   final _searchController = TextEditingController();
-  final _scroll = ScrollController();
   Timer? _debounce;
-
-  // Qué tan minimizado está el encabezado: 0 = grande, 1 = compacto.
-  // Se calcula con el scroll de la lista (ver _onScroll).
-  final _collapse = ValueNotifier<double>(0);
-  static const _collapseRange = 120.0; // píxeles de scroll para minimizarlo
 
   List<Category> _categories = [];
   List<Vacancy> _vacancies = [];
@@ -52,7 +46,6 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
     _loadCategories();
     _loadVacancies();
   }
@@ -60,8 +53,6 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _enter.dispose();
-    _scroll.dispose();
-    _collapse.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -103,17 +94,6 @@ class _HomeScreenState extends State<HomeScreen>
     _debounce = Timer(const Duration(milliseconds: 400), _loadVacancies);
   }
 
-  /// Al bajar en la lista, el encabezado se encoge poco a poco.
-  /// Si la lista es corta no se encoge: al ganar espacio dejaría de
-  /// haber scroll y el encabezado brincaría entre grande y chico.
-  void _onScroll() {
-    final position = _scroll.position;
-    final canCollapse = position.maxScrollExtent > _collapseRange * 2;
-    _collapse.value = canCollapse
-        ? (position.pixels / _collapseRange).clamp(0.0, 1.0)
-        : 0;
-  }
-
   void _selectCategory(int? id) {
     setState(() => _selectedCategoryId = id);
     _loadVacancies();
@@ -146,34 +126,14 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final header = CurvedAnimation(
-      parent: _enter,
-      curve: const Interval(0, 0.7, curve: Curves.easeOut),
-    );
-    final sheet = CurvedAnimation(
-      parent: _enter,
-      curve: const Interval(0.15, 1, curve: Curves.easeOutCubic),
-    );
+    final topInset = MediaQuery.paddingOf(context).top; // barra de estado
+    // Entrada: todo aparece y sube un poco
+    final enter = CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark, // íconos oscuros sobre fondo claro
       child: Scaffold(
-        backgroundColor: AppColors.night,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          foregroundColor: Colors.white,
-          centerTitle: false,
-          title: const Wordmark(fontSize: 20),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: 'Cerrar sesión',
-              onPressed: _signOut,
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        extendBodyBehindAppBar: true,
+        backgroundColor: AppColors.background,
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _openCreate,
           backgroundColor: AppColors.night,
@@ -181,52 +141,62 @@ class _HomeScreenState extends State<HomeScreen>
           icon: const Icon(Icons.add),
           label: const Text('Vacante'),
         ),
-        body: NightBackground(
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: kToolbarHeight),
-                FadeTransition(
-                  opacity: header,
-                  // Solo el encabezado se redibuja mientras haces scroll
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: _collapse,
-                    builder: (_, t, _) => _Header(
-                      email: user?.email ?? '',
-                      count: _loading || _error != null
-                          ? null
-                          : _vacancies.length,
-                      collapse: t,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  // La hoja blanca sube desde abajo al entrar
-                  child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(0, 0.25),
-                      end: Offset.zero,
-                    ).animate(sheet),
-                    child: FadeTransition(opacity: sheet, child: _buildSheet()),
-                  ),
-                ),
-              ],
-            ),
+        body: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.06),
+            end: Offset.zero,
+          ).animate(enter),
+          child: FadeTransition(
+            opacity: enter,
+            child: _buildScroll(user?.email ?? '', topInset),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSheet() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+  /// Todo es un solo scroll (slivers):
+  /// 1. Parte oscura (logo + encabezado): se encoge al subir y queda fija.
+  /// 2. Buscador y filtros: fijos debajo de la parte oscura.
+  /// 3. Lista sobre fondo claro, pegada al buscador (una sola hoja).
+  /// Como todo es el mismo scroll, el tamaño del encabezado no puede
+  /// "pelearse" con la lista.
+  Widget _buildScroll(String email, double topInset) {
+    final top = _TopDelegate(
+      topInset: topInset,
+      email: email,
+      count: _loading || _error != null ? null : _vacancies.length,
+      onSignOut: _signOut,
+    );
+    return RefreshIndicator(
+      onRefresh: _loadVacancies,
+      edgeOffset: top.maxExtent,
+      child: CustomScrollView(
+        // Sin rebote de iOS: así los encabezados fijos y la lista nunca
+        // se separan. AlwaysScrollable deja jalar para refrescar.
+        physics: const ClampingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          SliverPersistentHeader(pinned: true, delegate: top),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SearchDelegate(
+              height: _categories.isEmpty ? 92 : 140,
+              child: _buildSearch(),
+            ),
+          ),
+          ..._buildBody(),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
+    );
+  }
+
+  /// Buscador y filtros por área.
+  Widget _buildSearch() {
+    // Mismo color que el fondo: el buscador fijo no deja cortes
+    return ColoredBox(
+      color: AppColors.background,
       child: Column(
         children: [
           Padding(
@@ -249,7 +219,6 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ),
           if (_categories.isNotEmpty) _buildCategoryChips(),
-          Expanded(child: _buildBody()),
         ],
       ),
     );
@@ -292,41 +261,154 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildBody() {
+  /// Lista de vacantes (o mensaje) sobre fondo claro. SliverFillRemaining
+  /// rellena lo que sobra abajo para que la hoja blanca llegue al final.
+  List<Widget> _buildBody() {
+    Widget fill(Widget child) => SliverFillRemaining(
+      hasScrollBody: false,
+      child: ColoredBox(color: AppColors.background, child: child),
+    );
+
     if (_loading && _vacancies.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return [fill(const Center(child: CircularProgressIndicator()))];
     }
     if (_error != null) {
-      return _Message(
-        icon: Icons.wifi_off,
-        text: _error!,
-        action: FilledButton(
-          onPressed: _loadVacancies,
-          child: const Text('Reintentar'),
+      return [
+        fill(
+          _Message(
+            icon: Icons.wifi_off,
+            text: _error!,
+            action: FilledButton(
+              onPressed: _loadVacancies,
+              child: const Text('Reintentar'),
+            ),
+          ),
         ),
-      );
+      ];
     }
     if (_vacancies.isEmpty) {
-      return const _Message(
-        icon: Icons.search_off,
-        text: 'No hay vacantes con esos filtros.',
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _loadVacancies,
-      child: ListView.separated(
-        controller: _scroll,
-        // Espacio abajo para que el botón + no tape la última tarjeta
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        itemCount: _vacancies.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, i) => VacancyCard(
-          vacancy: _vacancies[i],
-          onTap: () => _openDetail(_vacancies[i]),
+      return [
+        fill(
+          const _Message(
+            icon: Icons.search_off,
+            text: 'No hay vacantes con esos filtros.',
+          ),
         ),
+      ];
+    }
+    return [
+      SliverList.builder(
+        itemCount: _vacancies.length,
+        // Cada tarjeta lleva su fondo claro: así no quedan huecos oscuros
+        itemBuilder: (_, i) => ColoredBox(
+          color: AppColors.background,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 6, 16, 6),
+            child: VacancyCard(
+              vacancy: _vacancies[i],
+              onTap: () => _openDetail(_vacancies[i]),
+            ),
+          ),
+        ),
+      ),
+      // Rellena hasta abajo y deja espacio para el botón + y la barra
+      fill(const SizedBox(height: 96)),
+    ];
+  }
+}
+
+/// Parte de arriba: logo, botón de salir y el encabezado "Vacantes",
+/// que se encoge de [maxExtent] a [minExtent] al subir.
+/// Tiene su propio fondo, así lo que pasa por debajo no se ve.
+class _TopDelegate extends SliverPersistentHeaderDelegate {
+  static const _toolbar = 56.0;
+  static const _headerMax = 148.0;
+  static const _headerMin = 52.0;
+
+  final double topInset;
+  final String email;
+  final int? count;
+  final VoidCallback onSignOut;
+
+  const _TopDelegate({
+    required this.topInset,
+    required this.email,
+    required this.count,
+    required this.onSignOut,
+  });
+
+  @override
+  double get maxExtent => topInset + _toolbar + _headerMax;
+
+  @override
+  double get minExtent => topInset + _toolbar + _headerMin;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    // 0 = grande, 1 = compacto, según cuánto se ha subido
+    final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    return ColoredBox(
+      color: AppColors.background,
+      child: Column(
+        children: [
+          SizedBox(height: topInset),
+          SizedBox(
+            height: _toolbar,
+            child: Row(
+              children: [
+                const SizedBox(width: 20),
+                const Wordmark(fontSize: 20, onLight: true),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.logout, color: AppColors.textPrimary),
+                  tooltip: 'Cerrar sesión',
+                  onPressed: onSignOut,
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+          // El encabezado mide lo suyo y se recorta al alto disponible,
+          // así nunca se desborda en los tamaños intermedios
+          Expanded(
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.bottomLeft,
+                minHeight: 0,
+                maxHeight: double.infinity,
+                child: _Header(email: email, count: count, collapse: t),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  @override
+  bool shouldRebuild(_TopDelegate old) =>
+      old.email != email || old.count != count || old.topInset != topInset;
+}
+
+/// Buscador y filtros: quedan fijos arriba al hacer scroll.
+class _SearchDelegate extends SliverPersistentHeaderDelegate {
+  final double height;
+  final Widget child;
+
+  const _SearchDelegate({required this.height, required this.child});
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      SizedBox.expand(child: child);
+
+  @override
+  bool shouldRebuild(_SearchDelegate old) => true; // cambia con los filtros
 }
 
 /// Saludo con el blob (tócalo: reacciona y cambia de color).
@@ -372,7 +454,7 @@ class _Header extends StatelessWidget {
                           email,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: AppColors.onNight,
+                            color: AppColors.textSecondary,
                             fontSize: 13,
                           ),
                         ),
@@ -383,7 +465,7 @@ class _Header extends StatelessWidget {
                 Text(
                   'Vacantes',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: size(34, 20),
                     fontWeight: FontWeight.w800,
                     height: 1.05,
@@ -395,7 +477,7 @@ class _Header extends StatelessWidget {
                       ? 'Encuentra tu próxima entrevista'
                       : '$count disponibles para practicar',
                   style: TextStyle(
-                    color: AppColors.onNight,
+                    color: AppColors.textSecondary,
                     fontSize: size(14, 12),
                   ),
                 ),
