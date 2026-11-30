@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../shared/character/blob_character.dart';
+
+/// Preferencias del usuario guardadas en el teléfono (SharedPreferences).
+/// Se cargan una vez en main() antes de abrir la app.
+class AppSettings {
+  AppSettings._();
+
+  static SharedPreferences? _prefs;
+
+  static const _kShowIntro = 'showIntro';
+  static const _kSpeechLocale = 'speechLocale';
+  static const _kRandomBlob = 'randomBlob';
+  static const _kBlobSeed = 'blobSeed';
+  static const _kBlobHead = 'blobHead';
+  static const _kBlobEye = 'blobEye';
+
+  static Future<void> load() async {
+    try {
+      _prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      return; // sin preferencias se usan los valores por defecto
+    }
+    // Si el usuario fijó su blob, se usa el guardado en vez de uno al azar
+    final seed = _prefs!.getString(_kBlobSeed);
+    if (!randomBlob && seed != null) {
+      BlobLook.session = BlobLook(
+        seed,
+        Color(_prefs!.getInt(_kBlobHead) ?? 0xFF2F4BDB),
+        Color(_prefs!.getInt(_kBlobEye) ?? 0xFFFFFFFF),
+      );
+    }
+  }
+
+  /// Ver la intro completa (logo grande) al abrir la app.
+  static bool get showIntro => _prefs?.getBool(_kShowIntro) ?? true;
+  static set showIntro(bool value) => _prefs?.setBool(_kShowIntro, value);
+
+  /// Idioma del dictado por voz: 'es_MX' o 'en_US'.
+  static String get speechLocale =>
+      _prefs?.getString(_kSpeechLocale) ?? 'es_MX';
+  static set speechLocale(String value) =>
+      _prefs?.setString(_kSpeechLocale, value);
+
+  /// true: un blob distinto cada vez que abres la app.
+  /// false: siempre el mismo (el que tenías al apagarlo).
+  static bool get randomBlob => _prefs?.getBool(_kRandomBlob) ?? true;
+  static set randomBlob(bool value) {
+    _prefs?.setBool(_kRandomBlob, value);
+    if (!value) saveBlob(BlobLook.session);
+  }
+
+  static void saveBlob(BlobLook look) {
+    _prefs?.setString(_kBlobSeed, look.seed);
+    _prefs?.setInt(_kBlobHead, look.head.toARGB32());
+    _prefs?.setInt(_kBlobEye, look.eye.toARGB32());
+  }
+}

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/app_colors.dart';
 import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
+import '../../../shared/voice/mic_button.dart';
 import '../../vacancies/models/vacancy.dart';
 import '../../vacancies/screens/vacancy_detail_screen.dart';
 import '../../vacancies/screens/vacancy_form_screen.dart';
@@ -207,9 +208,16 @@ class _HomeScreenState extends State<HomeScreen>
               controller: _searchController,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Buscar puesto…',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
+                // Búsqueda por voz: lo dictado se escribe en el buscador
+                suffixIcon: MicButton(
+                  onText: (text, isFinal) {
+                    _searchController.text = text;
+                    if (isFinal) _loadVacancies();
+                  },
+                ),
               ),
             ),
           ),
