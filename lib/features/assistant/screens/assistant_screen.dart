@@ -121,7 +121,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       children: [
         Center(child: const Halo(size: 190, child: BlobCharacter(size: 120))),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           '¿Qué vacante buscas?',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -146,7 +146,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               ActionChip(
                 label: Text(s),
                 backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
                 shape: const StadiumBorder(),
                 onPressed: () => _send(s),
               ),
@@ -191,7 +191,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           border: Border(top: BorderSide(color: AppColors.border)),
         ),
@@ -324,7 +324,7 @@ class _TypingBubbleState extends State<_TypingBubble>
                     width: 7,
                     height: 7,
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.textHint,
                       shape: BoxShape.circle,
                     ),

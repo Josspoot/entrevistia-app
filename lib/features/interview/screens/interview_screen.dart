@@ -230,7 +230,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
                             ' · ${widget.resume.fileName}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
@@ -271,7 +271,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
             const SizedBox(width: 8),
             IconButton.filled(
               onPressed: _waiting ? null : () => _next(_input.text),
-              style: IconButton.styleFrom(backgroundColor: AppColors.night),
+              style: IconButton.styleFrom(backgroundColor: AppColors.ink),
               icon: const Icon(Icons.send),
             ),
           ],
@@ -319,7 +319,7 @@ class _Bubble extends StatelessWidget {
     final color = message.isError
         ? AppColors.error.withValues(alpha: 0.1)
         : user
-        ? AppColors.night
+        ? AppColors.ink
         : AppColors.surface;
     return Align(
       alignment: user ? Alignment.centerRight : Alignment.centerLeft,
@@ -355,7 +355,7 @@ class _Thinking extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Align(
+    return Align(
       alignment: Alignment.centerLeft,
       child: Padding(
         padding: EdgeInsets.only(bottom: 10),

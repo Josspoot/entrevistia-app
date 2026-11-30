@@ -27,16 +27,35 @@ class AppColors {
   static const Color mint = Color(0xFFA8F0DC);
   static const Color sky = Color(0xFF9FD8F5);
 
+  // ── Modo oscuro ───────────────────────────────────────
+  /// true = modo oscuro. Lo decide la opción "Tema" de Configuración
+  /// (ver main.dart). Los fondos y textos de abajo dependen de esto.
+  static bool dark = false;
+
   // ── Fondos ────────────────────────────────────────────
-  static const Color background = Color(0xFFEAF0FC);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceLight = Color(0xFFF4F7FE);
-  static const Color border = Color(0xFFD9E1F7);
+  static Color get background =>
+      dark ? const Color(0xFF0A0E22) : const Color(0xFFEAF0FC);
+  static Color get surface =>
+      dark ? const Color(0xFF151B38) : const Color(0xFFFFFFFF);
+  static Color get surfaceLight =>
+      dark ? const Color(0xFF1C2347) : const Color(0xFFF4F7FE);
+  static Color get border =>
+      dark ? const Color(0xFF2A3262) : const Color(0xFFD9E1F7);
 
   // ── Texto ─────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF141B3D);
-  static const Color textSecondary = Color(0xFF5A6285);
-  static const Color textHint = Color(0xFF9AA1BF);
+  static Color get textPrimary =>
+      dark ? const Color(0xFFEEF1FF) : const Color(0xFF141B3D);
+  static Color get textSecondary =>
+      dark ? const Color(0xFFA8B0D6) : const Color(0xFF5A6285);
+  static Color get textHint =>
+      dark ? const Color(0xFF6E76A0) : const Color(0xFF9AA1BF);
+
+  /// Texto sobre colores pastel (lima, lila, menta): siempre oscuro.
+  static const Color onPastel = Color(0xFF141B3D);
+
+  /// Relleno de botones y chips destacados: azul noche en claro,
+  /// azul cobalto en oscuro (para que se distinga del fondo).
+  static Color get ink => dark ? primary : night;
 
   // ── Estados ───────────────────────────────────────────
   static const Color error = Color(0xFFE5484D);

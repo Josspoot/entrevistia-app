@@ -1,29 +1,36 @@
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
 
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get light {
+  /// Tema con los colores del modo actual (AppColors.dark).
+  static ThemeData get current {
+    final dark = AppColors.dark;
     return ThemeData(
-      brightness: Brightness.light,
+      brightness: dark ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
       primaryColor: AppColors.primary,
 
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
-        onPrimary: Colors.white,
-        secondary: AppColors.secondary,
-        onSecondary: AppColors.textPrimary,
-        tertiary: AppColors.tertiary,
-        surface: AppColors.surface,
-        onSurface: AppColors.textPrimary,
-        error: AppColors.error,
-        onError: Colors.white,
-      ),
+      colorScheme: (dark ? const ColorScheme.dark() : const ColorScheme.light())
+          .copyWith(
+            primary: AppColors.primary,
+            onPrimary: Colors.white,
+            secondary: AppColors.secondary,
+            onSecondary: AppColors.textPrimary,
+            tertiary: AppColors.tertiary,
+            surface: AppColors.surface,
+            onSurface: AppColors.textPrimary,
+            error: AppColors.error,
+            onError: Colors.white,
+            // Fondo de hojas inferiores y menús
+            surfaceContainerLow: AppColors.surface,
+            surfaceContainerHigh: AppColors.surfaceLight,
+          ),
 
       // ── App Bar ──────────────────────────────────────
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -40,16 +47,16 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        hintStyle: const TextStyle(color: AppColors.textHint),
+        hintStyle: TextStyle(color: AppColors.textHint),
         prefixIconColor: AppColors.textSecondary,
         suffixIconColor: AppColors.textSecondary,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -81,10 +88,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -96,17 +100,13 @@ class AppTheme {
       ),
 
       // ── Diálogos ─────────────────────────────────────
-      dialogTheme: const DialogThemeData(
-        backgroundColor: AppColors.surface,
-      ),
+      dialogTheme: DialogThemeData(backgroundColor: AppColors.surface),
 
       // ── Snack Bar ────────────────────────────────────
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.textPrimary,
         contentTextStyle: const TextStyle(color: Colors.white),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
 
@@ -114,14 +114,12 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: AppColors.surface,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       ),
 
       // ── Tipografía ───────────────────────────────────
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         headlineLarge: TextStyle(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.bold,

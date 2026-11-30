@@ -131,12 +131,15 @@ class _HomeScreenState extends State<HomeScreen>
     final enter = CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark, // íconos oscuros sobre fondo claro
+      // Íconos de la barra de estado que contrasten con el fondo
+      value: AppColors.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: AppColors.background,
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _openCreate,
-          backgroundColor: AppColors.night,
+          backgroundColor: AppColors.ink,
           foregroundColor: Colors.white,
           icon: const Icon(Icons.add),
           label: const Text('Vacante'),
@@ -246,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen>
         selected: _selectedCategoryId == id,
         showCheckmark: false,
         // Seleccionado: pastilla oscura con texto blanco
-        selectedColor: AppColors.night,
+        selectedColor: AppColors.ink,
         backgroundColor: AppColors.surface,
         labelStyle: TextStyle(
           fontWeight: FontWeight.w600,
@@ -254,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen>
               ? Colors.white
               : AppColors.textPrimary,
         ),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
         shape: const StadiumBorder(),
         onSelected: (_) => _selectCategory(id),
       ),
@@ -360,7 +363,7 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
                 const Wordmark(fontSize: 20, onLight: true),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.logout, color: AppColors.textPrimary),
+                  icon: Icon(Icons.logout, color: AppColors.textPrimary),
                   tooltip: 'Cerrar sesión',
                   onPressed: onSignOut,
                 ),
@@ -453,7 +456,7 @@ class _Header extends StatelessWidget {
                         child: Text(
                           email,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 13,
                           ),

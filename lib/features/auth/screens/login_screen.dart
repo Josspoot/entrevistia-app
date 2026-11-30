@@ -345,14 +345,14 @@ class _LoginScreenState extends State<LoginScreen>
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(24, 28, 24, 20 + bottomInset),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Iniciar sesión',
             style: TextStyle(
               fontSize: 20,
@@ -368,7 +368,7 @@ class _LoginScreenState extends State<LoginScreen>
             focusNode: _emailFocus,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Correo electrónico',
               prefixIcon: Icon(Icons.email_outlined),
               fillColor: AppColors.surfaceLight,
@@ -426,7 +426,7 @@ class _LoginScreenState extends State<LoginScreen>
           ),
 
           // ── Separador y botón de Google ────────────
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
@@ -443,7 +443,7 @@ class _LoginScreenState extends State<LoginScreen>
             onPressed: _isLoading ? null : _onGoogle,
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: AppColors.border),
               foregroundColor: AppColors.textPrimary,
             ),
             child: const Row(

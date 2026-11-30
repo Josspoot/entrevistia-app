@@ -22,7 +22,7 @@ class VacancyCard extends StatelessWidget {
           Clip.antiAlias, // para que el efecto del toque respete las esquinas
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -177,10 +177,10 @@ class _Tag extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
+          color: AppColors.onPastel,
         ),
       ),
     );

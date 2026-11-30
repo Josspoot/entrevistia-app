@@ -191,11 +191,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           padding: const EdgeInsets.only(bottom: 2),
                           child: Row(
                             children: [
-                              const Icon(Icons.check_circle_outline,
+                              Icon(Icons.check_circle_outline,
                                   size: 14, color: AppColors.textHint),
                               const SizedBox(width: 8),
                               Text(rule,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: AppColors.textSecondary,
                                       fontSize: 13)),
                             ],

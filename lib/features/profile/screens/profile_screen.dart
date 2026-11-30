@@ -26,6 +26,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     'en_US': 'English (US)',
   };
   static final _rates = {0.4: 'Lenta', 0.5: 'Normal', 0.6: 'Rápida'};
+  static const _themes = {
+    'light': 'Claro',
+    'dark': 'Oscuro',
+    'system': 'Automático (según el teléfono)',
+  };
   static const _questionOptions = {
     3: '3 preguntas (rápida)',
     5: '5 preguntas (normal)',
@@ -358,6 +363,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Personaje y apariencia',
             children: [
               ListTile(
+                leading: Icon(
+                  AppColors.dark ? Icons.dark_mode : Icons.light_mode_outlined,
+                ),
+                title: const Text('Tema'),
+                subtitle: Text(_themes[AppSettings.themeMode.value] ?? ''),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final mode = await _choose(
+                    'Tema',
+                    _themes,
+                    AppSettings.themeMode.value,
+                  );
+                  // main.dart escucha el cambio y redibuja toda la app
+                  if (mode != null) {
+                    setState(() => AppSettings.setThemeMode(mode));
+                  }
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.casino_outlined),
                 title: const Text('Nuevo blob'),
                 subtitle: const Text('Cambia su forma y su color'),
@@ -490,7 +514,7 @@ class _Group extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
           child: Text(
             title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               letterSpacing: 1,
               fontWeight: FontWeight.w700,
@@ -503,7 +527,7 @@ class _Group extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: AppColors.border),
           ),
           child: Column(
             children: [
@@ -558,13 +582,13 @@ class _Badge extends StatelessWidget {
                         color: AppColors.secondary,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Text(
+                      child: Text(
                         'CANDIDATO',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1,
-                          color: AppColors.textPrimary,
+                          color: AppColors.onPastel,
                         ),
                       ),
                     ),

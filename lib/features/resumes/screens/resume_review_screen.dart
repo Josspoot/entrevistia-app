@@ -166,7 +166,7 @@ class _ResumeReviewScreenState extends State<ResumeReviewScreen> {
                 widget.resume.fileName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
@@ -253,7 +253,7 @@ class _ResumeReviewScreenState extends State<ResumeReviewScreen> {
               Chip(
                 label: Text(s),
                 backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
               ),
           ],
         ),
@@ -294,7 +294,7 @@ class _ScoreRing extends StatelessWidget {
           child: Center(
             child: Text(
               '${(value * 100).round()}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
@@ -391,7 +391,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w800,
           color: AppColors.textPrimary,
@@ -422,7 +422,7 @@ class _Pill extends StatelessWidget {
           Icon(
             ok ? Icons.check : Icons.close,
             size: 16,
-            color: ok ? AppColors.textPrimary : AppColors.textHint,
+            color: ok ? AppColors.onPastel : AppColors.textHint,
           ),
           const SizedBox(width: 4),
           Text(
@@ -462,7 +462,7 @@ class _RequirementTile extends StatelessWidget {
               children: [
                 Text(
                   req.requirement,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
@@ -497,10 +497,7 @@ class _Bullet extends StatelessWidget {
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(color: AppColors.textPrimary),
-            ),
+            child: Text(text, style: TextStyle(color: AppColors.textPrimary)),
           ),
         ],
       ),
@@ -538,7 +535,7 @@ class _ImprovementCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   improvement.issue,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),

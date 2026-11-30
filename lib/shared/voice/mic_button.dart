@@ -11,7 +11,7 @@ import '../../core/app_settings.dart';
 /// y una última vez cuando la persona termina (`isFinal = true`).
 class MicButton extends StatefulWidget {
   final void Function(String text, bool isFinal) onText;
-  final Color color;
+  final Color? color; // null: color de texto secundario del tema
   final double size;
 
   /// Se llama justo antes de escuchar (p. ej. para callar al entrevistador).
@@ -20,7 +20,7 @@ class MicButton extends StatefulWidget {
   const MicButton({
     super.key,
     required this.onText,
-    this.color = AppColors.textSecondary,
+    this.color,
     this.size = 24,
     this.onStart,
   });
@@ -114,7 +114,9 @@ class _MicButtonState extends State<MicButton>
             Transform.scale(scale: 1 + _pulse.value * 0.18, child: child),
         child: Icon(
           _listening ? Icons.mic : Icons.mic_none,
-          color: _listening ? AppColors.error : widget.color,
+          color: _listening
+              ? AppColors.error
+              : widget.color ?? AppColors.textSecondary,
         ),
       ),
     );

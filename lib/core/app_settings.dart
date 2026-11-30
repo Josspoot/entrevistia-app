@@ -19,6 +19,11 @@ class AppSettings {
   static const _kReadAloud = 'readAloud';
   static const _kVoiceRate = 'voiceRate';
   static const _kQuestions = 'interviewQuestions';
+  static const _kTheme = 'themeMode';
+
+  /// Tema: 'light', 'dark' o 'system'. Es un ValueNotifier para que
+  /// main.dart redibuje la app en cuanto cambia.
+  static final themeMode = ValueNotifier<String>('light');
 
   static Future<void> load() async {
     try {
@@ -26,6 +31,7 @@ class AppSettings {
     } catch (_) {
       return; // sin preferencias se usan los valores por defecto
     }
+    themeMode.value = _prefs!.getString(_kTheme) ?? 'light';
     // Si el usuario fijó su blob, se usa el guardado en vez de uno al azar
     final seed = _prefs!.getString(_kBlobSeed);
     if (!randomBlob && seed != null) {
@@ -74,6 +80,14 @@ class AppSettings {
   static set interviewQuestions(int value) =>
       _prefs?.setInt(_kQuestions, value);
 
+  static void setThemeMode(String value) {
+    _prefs?.setString(_kTheme, value);
+    themeMode.value = value;
+  }
+
   /// Regresa todas las preferencias a sus valores por defecto.
-  static Future<void> reset() async => _prefs?.clear();
+  static Future<void> reset() async {
+    await _prefs?.clear();
+    themeMode.value = 'light';
+  }
 }

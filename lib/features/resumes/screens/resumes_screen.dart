@@ -119,7 +119,7 @@ class _ResumesScreenState extends State<ResumesScreen> {
       appBar: AppBar(title: const Text('Mi CV')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _uploading ? null : _upload,
-        backgroundColor: AppColors.night,
+        backgroundColor: AppColors.ink,
         foregroundColor: Colors.white,
         icon: _uploading
             ? const SizedBox(
@@ -170,7 +170,7 @@ class _ResumesScreenState extends State<ResumesScreen> {
             margin: const EdgeInsets.only(bottom: 10),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: AppColors.border),
             ),
             child: ListTile(
               contentPadding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
@@ -193,7 +193,7 @@ class _ResumesScreenState extends State<ResumesScreen> {
               onTap: () => _openReview(resume),
             ),
           ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 8),
           child: Text(
             'Usa un CV de prueba: el plan gratuito de la IA puede usar lo que '

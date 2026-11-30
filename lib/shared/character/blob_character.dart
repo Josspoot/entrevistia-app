@@ -29,10 +29,10 @@ class BlobLook {
   static const _colors = [
     (AppColors.primary, Colors.white),
     (AppColors.primaryDark, Colors.white),
-    (AppColors.secondary, AppColors.textPrimary),
-    (AppColors.lilac, AppColors.textPrimary),
-    (AppColors.mint, AppColors.textPrimary),
-    (AppColors.tertiary, AppColors.textPrimary),
+    (AppColors.secondary, AppColors.onPastel),
+    (AppColors.lilac, AppColors.onPastel),
+    (AppColors.mint, AppColors.onPastel),
+    (AppColors.tertiary, AppColors.onPastel),
   ];
 
   factory BlobLook.random([Random? random]) {
