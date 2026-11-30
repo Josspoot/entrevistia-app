@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/app_colors.dart';
+import '../../../core/app_settings.dart';
 import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
-import '../../home/screens/home_screen.dart';
+import '../../shell/main_shell.dart';
 
 /// Login seguro según OWASP:
 /// - Solo se valida que los campos no estén vacíos.
@@ -85,8 +86,10 @@ class _LoginScreenState extends State<LoginScreen>
       }
     });
 
-    // Si la intro ya se vio, se arranca desde el tramo de entrada
-    _intro.forward(from: _introPlayed ? 0.56 : 0);
+    // Si la intro ya se vio (o se desactivó en Configuración),
+    // se arranca desde el tramo de entrada
+    final skipIntro = _introPlayed || !AppSettings.showIntro;
+    _intro.forward(from: skipIntro ? 0.56 : 0);
     _introPlayed = true;
   }
 
@@ -140,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen>
         // Transición de desvanecido hacia el catálogo
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 450),
-          pageBuilder: (_, _, _) => const HomeScreen(),
+          pageBuilder: (_, _, _) => const MainShell(),
           transitionsBuilder: (_, animation, _, child) =>
               FadeTransition(opacity: animation, child: child),
         ),
