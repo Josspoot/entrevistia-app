@@ -20,11 +20,12 @@ class _MainShellState extends State<MainShell> {
 
   // IndexedStack conserva cada sección viva: al regresar a una pestaña
   // no se pierde lo que tenía (búsqueda, chat, etc.)
-  static const _pages = [
-    HomeScreen(),
-    ResumesScreen(),
-    AssistantScreen(),
-    ProfileScreen(),
+  late final _pages = [
+    // El botón "Preguntar a la IA" del catálogo cambia a la pestaña 2
+    HomeScreen(onOpenAssistant: () => setState(() => _index = 2)),
+    const ResumesScreen(),
+    const AssistantScreen(),
+    const ProfileScreen(),
   ];
 
   static const _items = [
@@ -96,7 +97,7 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.textHint;
+    final color = selected ? AppColors.accent : AppColors.textHint;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -106,7 +107,7 @@ class _NavButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.primary.withValues(alpha: 0.10)
+              ? AppColors.accent.withValues(alpha: AppColors.dark ? 0.16 : 0.10)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(26),
         ),

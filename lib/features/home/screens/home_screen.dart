@@ -19,7 +19,10 @@ import '../../vacancies/widgets/vacancy_card.dart';
 /// Pantalla principal: catálogo de vacantes que viene de la API
 /// de Spring Boot, con búsqueda por puesto y filtro por área.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Abre la pestaña del asistente (lo pasa MainShell).
+  final VoidCallback? onOpenAssistant;
+
+  const HomeScreen({super.key, this.onOpenAssistant});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -32,8 +35,46 @@ class _HomeScreenState extends State<HomeScreen>
   Timer? _debounce;
 
   List<Category> _categories = [];
-  List<Vacancy> _vacancies = [];
+  List<Vacancy> _vacancies = []; // lo que regresa la API (búsqueda + área)
   int? _selectedCategoryId; // null = todas las áreas
+
+  // Filtros y orden que se aplican en la app sobre lo que ya llegó
+  String? _mode; // null = cualquier modalidad
+  int _minSalary = 0; // 0 = cualquier salario
+  String _sort = 'relevance';
+
+  static const _salaryOptions = {
+    0: 'Cualquier salario',
+    15000: r'$15,000 o más',
+    20000: r'$20,000 o más',
+    30000: r'$30,000 o más',
+  };
+  static const _sortOptions = {
+    'relevance': 'Relevancia',
+    'salaryDesc': 'Mayor salario',
+    'salaryAsc': 'Menor salario',
+    'openings': 'Más plazas',
+  };
+
+  /// Vacantes que se muestran: filtro de modalidad y salario + orden.
+  List<Vacancy> get _visible {
+    final list = _vacancies
+        .where((v) => _mode == null || v.mode == _mode)
+        .where((v) => v.salary >= _minSalary)
+        .toList();
+    switch (_sort) {
+      case 'salaryDesc':
+        list.sort((a, b) => b.salary.compareTo(a.salary));
+      case 'salaryAsc':
+        list.sort((a, b) => a.salary.compareTo(b.salary));
+      case 'openings':
+        list.sort((a, b) => b.openings.compareTo(a.openings));
+    }
+    return list;
+  }
+
+  bool get _hasFilters =>
+      _selectedCategoryId != null || _mode != null || _minSalary > 0;
   bool _loading = true;
   String? _error;
 
@@ -99,6 +140,75 @@ class _HomeScreenState extends State<HomeScreen>
     _loadVacancies();
   }
 
+  void _clearFilters() {
+    setState(() {
+      _mode = null;
+      _minSalary = 0;
+    });
+    _selectCategory(null);
+  }
+
+  /// Hoja inferior con opciones (para cada filtro desplegable).
+  Future<T?> _choose<T>(String title, Map<T, String> options, T current) {
+    return showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: RadioGroup<T>(
+          groupValue: current,
+          onChanged: (value) => Navigator.pop(context, value),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              for (final entry in options.entries)
+                RadioListTile<T>(value: entry.key, title: Text(entry.value)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickArea() async {
+    // -1 representa "Todas" (RadioGroup no acepta null como opción)
+    final id = await _choose<int>('Área', {
+      -1: 'Todas las áreas',
+      for (final c in _categories) c.id: c.name,
+    }, _selectedCategoryId ?? -1);
+    if (id != null) _selectCategory(id == -1 ? null : id);
+  }
+
+  Future<void> _pickMode() async {
+    // Las modalidades salen de las vacantes que llegaron de la API
+    final modes = {for (final v in _vacancies) v.mode}.toList()..sort();
+    final m = await _choose<String>('Modalidad', {
+      '': 'Cualquier modalidad',
+      for (final mode in modes) mode: mode,
+    }, _mode ?? '');
+    if (m != null) setState(() => _mode = m.isEmpty ? null : m);
+  }
+
+  Future<void> _pickSalary() async {
+    final v = await _choose<int>('Salario mensual', _salaryOptions, _minSalary);
+    if (v != null) setState(() => _minSalary = v);
+  }
+
+  Future<void> _pickSort() async {
+    final v = await _choose<String>('Ordenar por', _sortOptions, _sort);
+    if (v != null) setState(() => _sort = v);
+  }
+
   /// Abre el detalle; si ahí se editó o eliminó, recarga la lista.
   Future<void> _openDetail(Vacancy vacancy) async {
     final changed = await Navigator.push<bool>(
@@ -137,13 +247,21 @@ class _HomeScreenState extends State<HomeScreen>
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _openCreate,
-          backgroundColor: AppColors.ink,
-          foregroundColor: Colors.white,
-          icon: const Icon(Icons.add),
-          label: const Text('Vacante'),
-        ),
+        // Botón flotante al centro que lleva al asistente con IA
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+        floatingActionButton: widget.onOpenAssistant == null
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: widget.onOpenAssistant,
+                backgroundColor: AppColors.ink,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text(
+                  'Preguntar a la IA',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
         body: SlideTransition(
           position: Tween(
             begin: const Offset(0, 0.06),
@@ -170,6 +288,7 @@ class _HomeScreenState extends State<HomeScreen>
       email: email,
       count: _loading || _error != null ? null : _vacancies.length,
       onSignOut: _signOut,
+      onCreate: _openCreate,
     );
     return RefreshIndicator(
       onRefresh: _loadVacancies,
@@ -184,10 +303,7 @@ class _HomeScreenState extends State<HomeScreen>
           SliverPersistentHeader(pinned: true, delegate: top),
           SliverPersistentHeader(
             pinned: true,
-            delegate: _SearchDelegate(
-              height: _categories.isEmpty ? 92 : 140,
-              child: _buildSearch(),
-            ),
+            delegate: _SearchDelegate(height: 172, child: _buildSearch()),
           ),
           ..._buildBody(),
         ],
@@ -195,22 +311,32 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Buscador y filtros por área.
+  /// Buscador en forma de píldora, filtros desplegables y conteo con orden.
   Widget _buildSearch() {
     // Mismo color que el fondo: el buscador fijo no deja cortes
+    final pill = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(30),
+      borderSide: BorderSide.none,
+    );
     return ColoredBox(
       color: AppColors.background,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Buscar puesto…',
+                hintText: 'Buscar puesto',
                 prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                border: pill,
+                enabledBorder: pill,
+                focusedBorder: pill,
                 // Búsqueda por voz: lo dictado se escribe en el buscador
                 suffixIcon: MicButton(
                   onText: (text, isFinal) {
@@ -221,45 +347,73 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
           ),
-          if (_categories.isNotEmpty) _buildCategoryChips(),
+          SizedBox(
+            height: 42,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                _FilterButton(
+                  icon: Icons.tune,
+                  label: _hasFilters ? 'Quitar filtros' : 'Todos',
+                  active: false,
+                  onTap: _hasFilters ? _clearFilters : null,
+                ),
+                _FilterButton(
+                  label: _selectedCategoryId == null
+                      ? 'Área'
+                      : _categories
+                            .firstWhere(
+                              (c) => c.id == _selectedCategoryId,
+                              orElse: () => Category(id: -1, name: 'Área'),
+                            )
+                            .name,
+                  active: _selectedCategoryId != null,
+                  dropdown: true,
+                  onTap: _categories.isEmpty ? null : _pickArea,
+                ),
+                _FilterButton(
+                  label: _mode ?? 'Modalidad',
+                  active: _mode != null,
+                  dropdown: true,
+                  onTap: _pickMode,
+                ),
+                _FilterButton(
+                  label: _minSalary == 0
+                      ? 'Salario'
+                      : _salaryOptions[_minSalary]!,
+                  active: _minSalary > 0,
+                  dropdown: true,
+                  onTap: _pickSalary,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+            child: Row(
+              children: [
+                Text(
+                  _loading ? 'Cargando…' : '${_visible.length} vacantes',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _pickSort,
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+                  label: Text(_sortOptions[_sort]!),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryChips() {
-    return SizedBox(
-      height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [
-          _chip('Todas', null),
-          for (final category in _categories) _chip(category.name, category.id),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(String label, int? id) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: _selectedCategoryId == id,
-        showCheckmark: false,
-        // Seleccionado: pastilla oscura con texto blanco
-        selectedColor: AppColors.ink,
-        backgroundColor: AppColors.surface,
-        labelStyle: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: _selectedCategoryId == id
-              ? Colors.white
-              : AppColors.textPrimary,
-        ),
-        side: BorderSide(color: AppColors.border),
-        shape: const StadiumBorder(),
-        onSelected: (_) => _selectCategory(id),
       ),
     );
   }
@@ -289,7 +443,8 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ];
     }
-    if (_vacancies.isEmpty) {
+    final visible = _visible;
+    if (visible.isEmpty) {
       return [
         fill(
           const _Message(
@@ -301,21 +456,21 @@ class _HomeScreenState extends State<HomeScreen>
     }
     return [
       SliverList.builder(
-        itemCount: _vacancies.length,
+        itemCount: visible.length,
         // Cada tarjeta lleva su fondo claro: así no quedan huecos oscuros
         itemBuilder: (_, i) => ColoredBox(
           color: AppColors.background,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 6, 16, 6),
+            padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 8, 16, 8),
             child: VacancyCard(
-              vacancy: _vacancies[i],
-              onTap: () => _openDetail(_vacancies[i]),
+              vacancy: visible[i],
+              onTap: () => _openDetail(visible[i]),
             ),
           ),
         ),
       ),
-      // Rellena hasta abajo y deja espacio para el botón + y la barra
-      fill(const SizedBox(height: 96)),
+      // Rellena hasta abajo y deja espacio para el botón flotante
+      fill(const SizedBox(height: 110)),
     ];
   }
 }
@@ -332,12 +487,18 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
   final String email;
   final int? count;
   final VoidCallback onSignOut;
+  final VoidCallback onCreate;
 
-  const _TopDelegate({
+  /// Tema con el que se dibujó: si cambia, hay que redibujar el fondo
+  /// (si no, al cambiar de tema se quedaba un cuadro del color anterior).
+  final bool dark = AppColors.dark;
+
+  _TopDelegate({
     required this.topInset,
     required this.email,
     required this.count,
     required this.onSignOut,
+    required this.onCreate,
   });
 
   @override
@@ -362,6 +523,14 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
                 const SizedBox(width: 20),
                 const Wordmark(fontSize: 20, onLight: true),
                 const Spacer(),
+                IconButton(
+                  icon: Icon(
+                    Icons.add_circle_outline,
+                    color: AppColors.textPrimary,
+                  ),
+                  tooltip: 'Nueva vacante',
+                  onPressed: onCreate,
+                ),
                 IconButton(
                   icon: Icon(Icons.logout, color: AppColors.textPrimary),
                   tooltip: 'Cerrar sesión',
@@ -390,7 +559,10 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_TopDelegate old) =>
-      old.email != email || old.count != count || old.topInset != topInset;
+      old.email != email ||
+      old.count != count ||
+      old.topInset != topInset ||
+      old.dark != dark;
 }
 
 /// Buscador y filtros: quedan fijos arriba al hacer scroll.
@@ -517,6 +689,62 @@ class _Message extends StatelessWidget {
             Text(text, textAlign: TextAlign.center),
             if (action != null) ...[const SizedBox(height: 16), action!],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón de filtro tipo píldora; con [dropdown] muestra una flecha.
+/// Activo (con un valor elegido): fondo oscuro y texto blanco.
+class _FilterButton extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final bool active;
+  final bool dropdown;
+  final VoidCallback? onTap;
+
+  const _FilterButton({
+    this.icon,
+    required this.label,
+    required this.active,
+    this.dropdown = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = active ? Colors.white : AppColors.textPrimary;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: active ? AppColors.ink : AppColors.surface,
+        shape: StadiumBorder(
+          side: BorderSide(color: active ? AppColors.ink : AppColors.border),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: fg),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: fg),
+                ),
+                if (dropdown) ...[
+                  const SizedBox(width: 2),
+                  Icon(Icons.keyboard_arrow_down, size: 18, color: fg),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

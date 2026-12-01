@@ -6,89 +6,168 @@ import '../models/vacancy.dart';
 /// Tarjeta de una vacante en el catálogo.
 /// Muestra lo que pide la rúbrica: nombre, precio (salario),
 /// stock (plazas) y categoría (área).
+/// Arriba lleva una franja del color del área con el logo grande;
+/// abajo, el puesto y los datos con íconos.
 class VacancyCard extends StatelessWidget {
   final Vacancy vacancy;
   final VoidCallback? onTap;
 
   const VacancyCard({super.key, required this.vacancy, this.onTap});
 
+  /// Un color pastel por área (mismo id, mismo color).
+  static const _areaColors = [
+    AppColors.lilac,
+    AppColors.mint,
+    AppColors.sky,
+    AppColors.secondaryLight,
+    AppColors.tertiary,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final pastel = _areaColors[vacancy.categoryId % _areaColors.length];
+    // En oscuro la franja es una mezcla suave del pastel con la tarjeta:
+    // conserva el color del área sin deslumbrar ni verse lodosa
+    final band = AppColors.dark
+        ? Color.lerp(AppColors.surfaceLight, pastel, 0.28)!
+        : pastel;
+    final openings = vacancy.openings == 1
+        ? '1 plaza'
+        : '${vacancy.openings} plazas';
+
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
       color: AppColors.surface,
-      clipBehavior:
-          Clip.antiAlias, // para que el efecto del toque respete las esquinas
+      clipBehavior: Clip.antiAlias, // el toque respeta las esquinas
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Franja del área con el logo grande y el área a la derecha
+            Container(
+              height: 96,
+              color: band,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _CompanyLogo(
                     company: vacancy.company,
                     imageUrl: vacancy.imageUrl,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const Spacer(),
+                  if (vacancy.category != null) _Pill(vacancy.category!.name),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    vacancy.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    vacancy.company,
+                    style: text.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    children: [
+                      _Info(Icons.place_outlined, vacancy.location),
+                      _Info(Icons.work_outline, vacancy.mode),
+                      _Info(Icons.groups_outlined, openings),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text.rich(
+                    TextSpan(
                       children: [
-                        Text(
-                          vacancy.title,
-                          style: text.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        TextSpan(
+                          text: formatSalary(vacancy.salary),
+                          style: TextStyle(
+                            color: AppColors.accent,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${vacancy.company} · ${vacancy.location}',
-                          style: text.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                        TextSpan(
+                          text: ' / mes',
+                          style: TextStyle(color: AppColors.textSecondary),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                '${formatSalary(vacancy.salary)} / mes',
-                style: text.titleMedium?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (vacancy.category != null)
-                    _Tag(vacancy.category!.name, AppColors.lilac),
-                  _Tag(vacancy.mode, AppColors.mint),
-                  _Tag(
-                    vacancy.openings == 1
-                        ? '1 plaza'
-                        : '${vacancy.openings} plazas',
-                    vacancy.openings == 0
-                        ? AppColors.border
-                        : AppColors.secondary,
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dato con ícono: "lugar", "modalidad", "plazas".
+class _Info extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _Info(this.icon, this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: AppColors.textSecondary),
+        const SizedBox(width: 4),
+        Text(label, style: TextStyle(color: AppColors.textSecondary)),
+      ],
+    );
+  }
+}
+
+/// Etiqueta blanca sobre la franja de color (nombre del área).
+class _Pill extends StatelessWidget {
+  final String label;
+
+  const _Pill(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.onPastel,
         ),
       ),
     );
@@ -120,11 +199,11 @@ class _CompanyLogo extends StatelessWidget {
     final initial = _Initial(company: company);
     if (imageUrl == null || imageUrl!.isEmpty) return initial;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: Image.network(
         imageUrl!,
-        width: 44,
-        height: 44,
+        width: 64,
+        height: 64,
         fit: BoxFit.cover,
         loadingBuilder: (context, child, progress) =>
             progress == null ? child : initial,
@@ -142,45 +221,19 @@ class _Initial extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44,
-      height: 44,
+      width: 64,
+      height: 64,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.sky,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         company.isEmpty ? '?' : company[0].toUpperCase(),
         style: const TextStyle(
           color: AppColors.primaryDark,
           fontWeight: FontWeight.w800,
-          fontSize: 18,
-        ),
-      ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _Tag(this.label, this.color);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppColors.onPastel,
+          fontSize: 24,
         ),
       ),
     );
