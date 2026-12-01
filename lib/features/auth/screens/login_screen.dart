@@ -200,14 +200,39 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light, // íconos blancos en la barra de estado
-      child: Scaffold(
-        backgroundColor: AppColors.night,
-        body: Stack(
-          children: [
-            Positioned.fill(child: NightBackground(child: _buildLogin())),
-            // La intro va encima y deja pasar los toques cuando termina
-            Positioned.fill(child: IgnorePointer(child: _buildSplash())),
-          ],
+      // Fondo detrás del Scaffold: arriba oscuro y abajo del color de la
+      // tarjeta. Cuando sale el teclado (que tiene esquinas redondeadas),
+      // por sus esquinas se ve el color de la tarjeta y no el azul oscuro.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.night,
+              AppColors.night,
+              AppColors.surface,
+              AppColors.surface,
+            ],
+            stops: const [0, 0.5, 0.5, 1],
+          ),
+        ),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Stack(
+            children: [
+              // Tocar fuera de los campos cierra el teclado
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => FocusScope.of(context).unfocus(),
+                  child: NightBackground(child: _buildLogin()),
+                ),
+              ),
+              // La intro va encima y deja pasar los toques cuando termina
+              Positioned.fill(child: IgnorePointer(child: _buildSplash())),
+            ],
+          ),
         ),
       ),
     );
@@ -266,6 +291,11 @@ class _LoginScreenState extends State<LoginScreen>
       bottom: false,
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
+          // Sin rebote de iOS: al abrir el teclado la vista no se pasa de
+          // largo ni deja ver el fondo oscuro entre la tarjeta y el teclado
+          physics: const ClampingScrollPhysics(),
+          // Al deslizar se cierra el teclado
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: ConstrainedBox(
             // Ocupa al menos toda la pantalla para que la tarjeta quede abajo
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
@@ -340,7 +370,25 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
+  /// Tarjeta + un "faldón" del mismo color que sigue hacia abajo fuera de
+  /// la pantalla: si se estira el scroll, abajo se ve blanco y no el fondo.
   Widget _buildCard() {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 40, // empieza debajo de las esquinas redondeadas
+          bottom: -2000,
+          child: ColoredBox(color: AppColors.surface),
+        ),
+        _cardBody(),
+      ],
+    );
+  }
+
+  Widget _cardBody() {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Container(
       width: double.infinity,

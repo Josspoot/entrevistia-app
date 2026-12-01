@@ -108,6 +108,8 @@ class _ResumeReviewScreenState extends State<ResumeReviewScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              // Al deslizar se cierra el teclado
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 _buildHeader(),
@@ -371,7 +373,7 @@ class _ScoreBar extends StatelessWidget {
               value: part.max == 0 ? 0 : part.points / part.max,
               minHeight: 8,
               backgroundColor: AppColors.border,
-              color: AppColors.primary,
+              color: AppColors.accent,
             ),
           ),
         ],

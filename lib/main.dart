@@ -75,6 +75,13 @@ class _EntrevistIAAppState extends State<EntrevistIAApp>
       title: 'EntrevistIA',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.current,
+      // En toda la app: tocar una zona vacía cierra el teclado.
+      // Los botones y campos siguen recibiendo sus toques normalmente.
+      builder: (context, child) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: child,
+      ),
       initialRoute: '/login',
       routes: {
         '/login': (_) => const LoginScreen(),

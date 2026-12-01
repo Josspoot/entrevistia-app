@@ -135,6 +135,8 @@ class _VacancyFormScreenState extends State<VacancyFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
+          // Al deslizar se cierra el teclado
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
             _field(_title, 'Puesto', validator: _required),
