@@ -11,8 +11,9 @@ import '../../assistant/services/assistant_service.dart';
 class InterviewTurn {
   final String reply;
   final bool finished;
+  final int? conversationId; // dónde se guardó en el historial
 
-  const InterviewTurn(this.reply, this.finished);
+  const InterviewTurn(this.reply, this.finished, this.conversationId);
 }
 
 /// Llama a POST /interviews/messages. El backend arma la entrevista con
@@ -25,6 +26,7 @@ class InterviewService {
     required int resumeId,
     int? vacancyId,
     required int questions,
+    int? conversationId,
     required List<ChatMessage> conversation,
   }) async {
     final headers = {
@@ -41,6 +43,7 @@ class InterviewService {
               'resumeId': resumeId,
               'vacancyId': vacancyId,
               'questions': questions,
+              'conversationId': conversationId,
               'messages': [
                 for (final m in conversation.where((m) => !m.isError))
                   m.toJson(),
@@ -64,6 +67,10 @@ class InterviewService {
             : message ?? 'Error ${response.statusCode} del entrevistador.',
       );
     }
-    return InterviewTurn(json['reply'] as String, json['finished'] as bool);
+    return InterviewTurn(
+      json['reply'] as String,
+      json['finished'] as bool,
+      json['conversationId'] as int?,
+    );
   }
 }

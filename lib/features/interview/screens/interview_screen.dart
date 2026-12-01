@@ -36,6 +36,8 @@ class _InterviewScreenState extends State<InterviewScreen> {
   final List<ChatMessage> _messages = [];
   bool _waiting = false;
   bool _finished = false;
+  // Conversación del historial donde se guarda esta entrevista
+  int? _conversationId;
   bool _speakerOn = AppSettings.readAloud;
 
   /// Preguntas hechas hasta ahora (cada turno de la IA es una pregunta).
@@ -87,12 +89,14 @@ class _InterviewScreenState extends State<InterviewScreen> {
         resumeId: widget.resume.id,
         vacancyId: widget.vacancy?.id,
         questions: _questions,
+        conversationId: _conversationId,
         conversation: _messages,
       );
       if (!mounted) return;
       setState(() {
         _messages.add(ChatMessage(role: 'assistant', text: turn.reply));
         _finished = turn.finished;
+        _conversationId = turn.conversationId;
       });
       if (_speakerOn) _tts.speak(turn.reply);
     } catch (e) {
@@ -123,6 +127,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
     setState(() {
       _messages.clear();
       _finished = false;
+      _conversationId = null; // otra entrevista = otra conversación
     });
     _next();
   }
@@ -170,6 +175,8 @@ class _InterviewScreenState extends State<InterviewScreen> {
           _buildContext(),
           Expanded(
             child: ListView(
+              // Al deslizar se cierra el teclado
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [

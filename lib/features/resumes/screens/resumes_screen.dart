@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/app_colors.dart';
+import '../../conversations/screens/conversations_screen.dart';
 import '../../vacancies/models/vacancy.dart';
 import '../models/resume.dart';
 import '../services/resume_service.dart';
@@ -116,7 +117,24 @@ class _ResumesScreenState extends State<ResumesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mi CV')),
+      appBar: AppBar(
+        title: const Text('Mi CV'),
+        actions: [
+          IconButton(
+            tooltip: 'Mis entrevistas',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ConversationsScreen(
+                  type: 'INTERVIEW',
+                  title: 'Mis entrevistas',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _uploading ? null : _upload,
         backgroundColor: AppColors.ink,

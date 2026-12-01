@@ -31,7 +31,12 @@ class AssistantService {
   // La IA puede tardar más que un GET normal
   static const _timeout = Duration(seconds: 45);
 
-  Future<ChatMessage> ask(List<ChatMessage> conversation) async {
+  /// Regresa la respuesta y el id de la conversación donde se guardó
+  /// (null en el primer mensaje; después se manda el que regresó).
+  Future<(ChatMessage, int?)> ask(
+    List<ChatMessage> conversation, {
+    int? conversationId,
+  }) async {
     final history = conversation
         .where((m) => !m.isError)
         .toList()
@@ -53,6 +58,7 @@ class AssistantService {
             headers: headers,
             body: jsonEncode({
               'messages': [for (final m in history) m.toJson()],
+              'conversationId': conversationId,
             }),
           )
           .timeout(_timeout);
@@ -72,10 +78,11 @@ class AssistantService {
     }
 
     final json = jsonDecode(utf8.decode(response.bodyBytes));
-    return ChatMessage(
+    final answer = ChatMessage(
       role: 'assistant',
       text: json['reply'] as String,
       vacancyIds: (json['vacancyIds'] as List).cast<int>(),
     );
+    return (answer, json['conversationId'] as int?);
   }
 }

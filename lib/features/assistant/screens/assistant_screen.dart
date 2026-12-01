@@ -8,6 +8,8 @@ import '../../vacancies/models/vacancy.dart';
 import '../../vacancies/screens/vacancy_detail_screen.dart';
 import '../../vacancies/services/vacancy_service.dart';
 import '../../vacancies/widgets/vacancy_card.dart';
+import '../../conversations/screens/conversations_screen.dart';
+import '../../conversations/services/conversation_service.dart';
 import '../services/assistant_service.dart';
 
 /// Chat con el asistente de vacantes (Gemini a través de Spring Boot).
@@ -35,6 +37,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   // Vacantes por id, para mostrar las que menciona la IA como tarjetas
   Map<int, Vacancy> _vacancies = {};
   bool _waiting = false;
+  // Conversación del historial donde se guarda este chat (null = nueva)
+  int? _conversationId;
 
   @override
   void initState() {
@@ -68,7 +72,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
     ChatMessage answer;
     try {
-      answer = await _assistant.ask(_messages);
+      final (reply, id) = await _assistant.ask(
+        _messages,
+        conversationId: _conversationId,
+      );
+      answer = reply;
+      _conversationId = id;
     } catch (e) {
       answer = ChatMessage(
         role: 'assistant',
@@ -95,6 +104,45 @@ class _AssistantScreenState extends State<AssistantScreen> {
     });
   }
 
+  /// Empieza un chat nuevo (el anterior queda guardado en el historial).
+  void _newChat() {
+    setState(() {
+      _messages.clear();
+      _conversationId = null;
+    });
+  }
+
+  /// Abre el historial; si se elige una conversación, se carga para seguirla.
+  Future<void> _openHistory() async {
+    final id = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ConversationsScreen(
+          type: 'ASSISTANT',
+          title: 'Mis conversaciones',
+          pickToContinue: true,
+        ),
+      ),
+    );
+    if (id == null) return;
+    try {
+      final messages = await ConversationService().messages(id);
+      if (!mounted) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(messages);
+        _conversationId = id;
+      });
+      _scrollToEnd();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
   void _openVacancy(Vacancy vacancy) {
     Navigator.push(
       context,
@@ -105,7 +153,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Asistente de vacantes')),
+      appBar: AppBar(
+        title: const Text('Asistente de vacantes'),
+        actions: [
+          if (_messages.isNotEmpty)
+            IconButton(
+              tooltip: 'Nueva conversación',
+              icon: const Icon(Icons.add_comment_outlined),
+              onPressed: _waiting ? null : _newChat,
+            ),
+          IconButton(
+            tooltip: 'Historial',
+            icon: const Icon(Icons.history),
+            onPressed: _waiting ? null : _openHistory,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(child: _messages.isEmpty ? _buildWelcome() : _buildChat()),
@@ -117,6 +180,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Widget _buildWelcome() {
     return ListView(
+      // Al deslizar se cierra el teclado
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.all(24),
       children: [
         Center(child: const Halo(size: 190, child: BlobCharacter(size: 120))),
