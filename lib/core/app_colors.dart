@@ -33,22 +33,28 @@ class AppColors {
   static bool dark = false;
 
   // ── Fondos ────────────────────────────────────────────
+  // Oscuro: fondo casi negro y neutro; las tarjetas suben un tono para
+  // separarse del fondo y los bordes se ven sin gritar.
   static Color get background =>
-      dark ? const Color(0xFF0A0E22) : const Color(0xFFEAF0FC);
+      dark ? const Color(0xFF0D1016) : const Color(0xFFEAF0FC);
   static Color get surface =>
-      dark ? const Color(0xFF151B38) : const Color(0xFFFFFFFF);
+      dark ? const Color(0xFF1A1F2A) : const Color(0xFFFFFFFF);
   static Color get surfaceLight =>
-      dark ? const Color(0xFF1C2347) : const Color(0xFFF4F7FE);
+      dark ? const Color(0xFF242A37) : const Color(0xFFF4F7FE);
   static Color get border =>
-      dark ? const Color(0xFF2A3262) : const Color(0xFFD9E1F7);
+      dark ? const Color(0xFF323A4B) : const Color(0xFFD9E1F7);
 
   // ── Texto ─────────────────────────────────────────────
   static Color get textPrimary =>
-      dark ? const Color(0xFFEEF1FF) : const Color(0xFF141B3D);
+      dark ? const Color(0xFFF2F4F8) : const Color(0xFF141B3D);
   static Color get textSecondary =>
-      dark ? const Color(0xFFA8B0D6) : const Color(0xFF5A6285);
+      dark ? const Color(0xFFB0B8C9) : const Color(0xFF5A6285);
   static Color get textHint =>
-      dark ? const Color(0xFF6E76A0) : const Color(0xFF9AA1BF);
+      dark ? const Color(0xFF7D8699) : const Color(0xFF9AA1BF);
+
+  /// Azul para TEXTOS e íconos destacados (salario, pestaña activa, enlaces).
+  /// En oscuro el cobalto se perdía sobre el fondo: se usa un azul lavanda.
+  static Color get accent => dark ? const Color(0xFF9DB0FF) : primary;
 
   /// Texto sobre colores pastel (lima, lila, menta): siempre oscuro.
   static const Color onPastel = Color(0xFF141B3D);

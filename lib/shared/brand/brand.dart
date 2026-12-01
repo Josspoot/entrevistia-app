@@ -11,6 +11,9 @@ class Wordmark extends StatelessWidget {
 
   const Wordmark({super.key, this.fontSize = 30, this.onLight = false});
 
+  // En modo oscuro el fondo ya no es claro: se usan los colores de noche
+  bool get _light => onLight && !AppColors.dark;
+
   @override
   Widget build(BuildContext context) {
     return Text.rich(
@@ -19,14 +22,14 @@ class Wordmark extends StatelessWidget {
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
-          color: onLight ? AppColors.textPrimary : Colors.white,
+          color: _light ? AppColors.textPrimary : Colors.white,
         ),
         children: [
           const TextSpan(text: 'Entrevist'),
           TextSpan(
             text: 'IA',
             style: TextStyle(
-              color: onLight ? AppColors.primary : AppColors.secondary,
+              color: _light ? AppColors.primary : AppColors.secondary,
               fontStyle: FontStyle.italic,
             ),
           ),
