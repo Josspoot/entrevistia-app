@@ -191,11 +191,13 @@ class _LoginScreenState extends State<LoginScreen>
       }
       await _enterApp();
     } on FirebaseAuthException catch (e) {
+      debugPrint('GitHub login FirebaseAuthException: ${e.code} | ${e.message}');
       // Ese correo ya tiene cuenta con otro método (correo o Google)
       _githubFailed(e.code == 'account-exists-with-different-credential'
           ? 'Ese correo ya tiene cuenta. Entra con Google o con tu contraseña.'
           : 'No se pudo iniciar sesión con GitHub.');
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('GitHub login error: $e\n$st');
       _githubFailed('No se pudo iniciar sesión con GitHub.');
     }
   }
