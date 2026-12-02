@@ -26,6 +26,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     'en_US': 'English (US)',
   };
   static final _rates = {0.4: 'Lenta', 0.5: 'Normal', 0.6: 'Rápida'};
+  static const _voices = {
+    'Kore': 'Kore · femenina, clara',
+    'Aoede': 'Aoede · femenina, cercana',
+    'Puck': 'Puck · masculina, animada',
+    'Charon': 'Charon · masculina, tranquila',
+  };
   static const _themes = {
     'light': 'Claro',
     'dark': 'Oscuro',
@@ -320,6 +326,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   if (n != null) {
                     setState(() => AppSettings.interviewQuestions = n);
                   }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.record_voice_over_outlined),
+                title: const Text('Voz en llamada'),
+                subtitle: Text(
+                  _voices[AppSettings.liveVoice] ?? AppSettings.liveVoice,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final v = await _choose(
+                    'Voz del asistente en llamada',
+                    _voices,
+                    AppSettings.liveVoice,
+                  );
+                  if (v != null) setState(() => AppSettings.liveVoice = v);
                 },
               ),
               SwitchListTile(

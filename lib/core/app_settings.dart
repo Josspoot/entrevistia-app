@@ -20,6 +20,7 @@ class AppSettings {
   static const _kVoiceRate = 'voiceRate';
   static const _kQuestions = 'interviewQuestions';
   static const _kTheme = 'themeMode';
+  static const _kLiveVoice = 'liveVoice';
 
   /// Tema: 'light', 'dark' o 'system'. Es un ValueNotifier para que
   /// main.dart redibuje la app en cuanto cambia.
@@ -79,6 +80,10 @@ class AppSettings {
   static int get interviewQuestions => _prefs?.getInt(_kQuestions) ?? 5;
   static set interviewQuestions(int value) =>
       _prefs?.setInt(_kQuestions, value);
+
+  /// Voz de Gemini en la llamada con el asistente.
+  static String get liveVoice => _prefs?.getString(_kLiveVoice) ?? 'Kore';
+  static set liveVoice(String value) => _prefs?.setString(_kLiveVoice, value);
 
   static void setThemeMode(String value) {
     _prefs?.setString(_kTheme, value);

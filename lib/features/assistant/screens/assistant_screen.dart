@@ -9,6 +9,7 @@ import '../../vacancies/screens/vacancy_detail_screen.dart';
 import '../../vacancies/services/vacancy_service.dart';
 import '../../vacancies/widgets/vacancy_card.dart';
 import '../../conversations/screens/conversations_screen.dart';
+import '../../voice_call/screens/voice_call_screen.dart';
 import '../../conversations/services/conversation_service.dart';
 import '../services/assistant_service.dart';
 
@@ -156,6 +157,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
       appBar: AppBar(
         title: const Text('Asistente de vacantes'),
         actions: [
+          // Llamada de voz en tiempo real con el asistente
+          IconButton(
+            tooltip: 'Llamar al asistente',
+            icon: const Icon(Icons.call_outlined),
+            onPressed: _waiting
+                ? null
+                : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      fullscreenDialog: true,
+                      builder: (_) => const VoiceCallScreen(),
+                    ),
+                  ),
+          ),
           if (_messages.isNotEmpty)
             IconButton(
               tooltip: 'Nueva conversación',
