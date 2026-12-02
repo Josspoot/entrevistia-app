@@ -7,6 +7,7 @@ import '../../../core/app_settings.dart';
 import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
 import '../../shell/main_shell.dart';
+import '../services/github_auth.dart';
 import '../services/google_auth.dart';
 
 /// Login seguro según OWASP:
@@ -172,7 +173,44 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
-  /// Éxito (correo o Google): el blob dice "sí", sale la tarjeta
+  // ── Login con GitHub ───────────────────────────────────
+  Future<void> _onGithub() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    _characterKey.currentState?.setThinking(true);
+    try {
+      final user = await GithubAuth.signIn();
+      if (user == null) {
+        // Cerró la ventana de GitHub: solo se regresa al login
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        _characterKey.currentState?.setThinking(false);
+        return;
+      }
+      await _enterApp();
+    } on FirebaseAuthException catch (e) {
+      // Ese correo ya tiene cuenta con otro método (correo o Google)
+      _githubFailed(e.code == 'account-exists-with-different-credential'
+          ? 'Ese correo ya tiene cuenta. Entra con Google o con tu contraseña.'
+          : 'No se pudo iniciar sesión con GitHub.');
+    } catch (_) {
+      _githubFailed('No se pudo iniciar sesión con GitHub.');
+    }
+  }
+
+  void _githubFailed(String message) {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _errorMessage = message;
+    });
+    _characterKey.currentState?.setThinking(false);
+    _characterKey.currentState?.shakeNo();
+  }
+
+  /// Éxito (correo, Google o GitHub): el blob dice "sí", sale la tarjeta
   /// y se entra a la app con un desvanecido.
   Future<void> _enterApp() async {
     if (!mounted) return;
@@ -501,6 +539,26 @@ class _LoginScreenState extends State<LoginScreen>
                 SizedBox(width: 10),
                 Text(
                   'Continuar con Google',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _isLoading ? null : _onGithub,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              side: BorderSide(color: AppColors.border),
+              foregroundColor: AppColors.textPrimary,
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.code_rounded, size: 22),
+                SizedBox(width: 10),
+                Text(
+                  'Continuar con GitHub',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
