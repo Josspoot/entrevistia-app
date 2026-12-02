@@ -7,7 +7,10 @@ import '../../../shared/brand/brand.dart';
 import '../../../shared/character/blob_character.dart';
 import '../../vacancies/models/vacancy.dart';
 import '../../vacancies/services/vacancy_service.dart';
+import '../../../core/app_settings.dart';
 import '../../interview/screens/interview_screen.dart';
+import '../../voice_call/screens/voice_call_screen.dart';
+import '../../voice_call/services/voice_call_service.dart';
 import '../models/resume.dart';
 import '../services/resume_service.dart';
 
@@ -129,16 +132,47 @@ class _ResumeReviewScreenState extends State<ResumeReviewScreen> {
                 ),
                 const SizedBox(height: 8),
                 // Entrevista por voz con este CV y la vacante elegida
+                // Entrevista de práctica: en llamada (voz en tiempo real) o escrita
                 OutlinedButton.icon(
+                  onPressed: _analyzing ? null : _openCallInterview,
+                  icon: const Icon(Icons.call_outlined),
+                  label: const Text('Entrevista en llamada'),
+                ),
+                TextButton.icon(
                   onPressed: _analyzing ? null : _openInterview,
-                  icon: const Icon(Icons.record_voice_over),
-                  label: const Text('Practicar entrevista por voz'),
+                  icon: const Icon(Icons.chat_outlined),
+                  label: const Text('Practicar por escrito'),
                 ),
                 if (_review != null && !_analyzing) ..._buildResults(_review!),
               ],
             ),
     );
   }
+
+  void _openCallInterview() {
+    final vacancy = _selectedVacancy;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => VoiceCallScreen(
+          interview: InterviewCall(
+            resumeId: widget.resume.id,
+            vacancyId: vacancy?.id,
+            title: vacancy == null
+                ? 'Entrevista general'
+                : '${vacancy.title} · ${vacancy.company}',
+            questions: AppSettings.interviewQuestions,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// La vacante elegida en el selector (o ninguna: entrevista general).
+  Vacancy? get _selectedVacancy =>
+      _vacancies.where((v) => v.id == _vacancyId).firstOrNull ??
+      (widget.vacancy?.id == _vacancyId ? widget.vacancy : null);
 
   void _openInterview() {
     // La vacante elegida en el selector (o ninguna: entrevista general)
